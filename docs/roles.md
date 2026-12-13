@@ -27,7 +27,11 @@ Postgres row level security (`supabase/migrations/0004_rls.sql`) and, from Phase
 | discounts | own school | own school | — |
 | family_discounts / student_discounts | own school | own school | — |
 | audit_log | own school | own school | — |
-| invoices, payments *(Phase 2+)* | own school | own school | own family |
+| invoices, invoice_lines | own school | own school | own family |
+| family_balances (view) | own school | own school | own family |
+| ledger_accounts, journal_lines | own school | own school | own family's AR account and its lines |
+| journal_entries, ledger_health (view) | own school | own school | — |
+| adjustments | own school | own school | — |
 
 ## Write access
 
@@ -44,14 +48,19 @@ Postgres row level security (`supabase/migrations/0004_rls.sql`) and, from Phase
 | family_discounts / student_discounts | insert / update / delete | insert / update / delete | — |
 | profiles | — (created by trigger on sign-up) | — | — |
 | audit_log | — (written only by trigger) | — | — |
-| invoices, payments, adjustments *(Phase 2+)* | yes | yes | — |
+| invoices (billing run), adjustments | via API | via API | — |
+| ledger tables | — (posted by server code only) | — | — |
 
 Notes:
 
 - The parent's column restriction on `guardians` is enforced by the `guardians_guard_parent_update` trigger (RLS is
   row-level only).
 - `anon` (not signed in) has no privileges on any app table. `authenticated` never gets `TRUNCATE`.
-- `audit_log` is append-only for every role, including the database superuser (`private.forbid_mutation` trigger).
+- `audit_log`, `journal_entries` and `journal_lines` are append-only for every role, including the database
+  superuser (`private.forbid_mutation` trigger). Corrections are new entries.
+- Money writes (billing run, adjustments) have **no** RLS write policy: the `authenticated` role can only read them.
+  Route handlers check the caller's role (`requireStaff`) and then write through the server connection. "via API"
+  above means exactly that.
 - Service code (the worker, route handlers using the server connection) connects as a privileged role and bypasses
   RLS; it must perform its own role/scope checks (CLAUDE.md rule 5).
 
@@ -69,5 +78,6 @@ Notes:
 ## Audited tables
 
 `families`, `guardians`, `students`, `memberships`, `fee_plans`, `enrollments`, `discounts`, `family_discounts`,
-`student_discounts`. Each insert, update (except no-op updates) and delete writes one `audit_log` row with the actor
-(`auth.uid()`, null for service code), school, entity, entity id and before/after JSON.
+`student_discounts`, `invoices`, `adjustments`. Each insert, update (except no-op updates) and delete writes one `audit_log` row with the actor
+(`auth.uid()` for Data API callers; for server code, the `app.actor_id` the route sets for its transaction; null
+for system jobs), school, entity, entity id and before/after JSON.

@@ -4,7 +4,8 @@ A billing platform for private schools: families, students, fee plans, discounts
 (Stripe test mode) and a double-entry ledger. Its showcase is a live **System Monitor** and a **Chaos panel** that
 breaks things on purpose so you can watch the system recover.
 
-Status: **Phase 1** — data model, roles, row level security and audit log; features arrive phase by phase (see
+Status: **Phase 2** — ledger and invoicing on top of the data model, roles, RLS and audit log; features arrive phase
+by phase (see
 [docs/PLAN.md](docs/PLAN.md)). Who can see and change what: [docs/roles.md](docs/roles.md).
 Project rules and architecture: [CLAUDE.md](CLAUDE.md).
 
@@ -30,7 +31,7 @@ supabase/      migrations, seed, pgTAP tests
 
 ```bash
 pnpm install
-cp .env.example .env.local        # then paste the keys printed by `supabase start`
+cp .env.example .env.local        # repo root; paste ANON_KEY from `supabase start` into both *_ANON_KEY lines
 supabase start                    # local Postgres, Auth, Realtime, Storage, Studio
 supabase db reset                 # apply migrations + seed
 pnpm --filter @tbs/web exec playwright install chromium   # once, for e2e tests
@@ -57,6 +58,25 @@ local Supabase project can use them at a time — run `supabase stop` in any oth
 
 See [.env.example](.env.example). `DATABASE_URL` defaults to the local Supabase database in tests.
 `DEMO_TIME_SCALE` multiplies retry delays (`0.001` turns hours into seconds for demos).
+
+## Billing and the ledger
+
+Sign in at http://localhost:3000/login as `accountant@maple.test` / `Password123!` and open **Billing**. Pick a month
+and click **Run billing**: one invoice per active family, with sibling and scholarship discounts applied. Running the
+same month again creates nothing (every family is "skipped"), even if several runs race.
+
+Each invoice posts a double-entry journal entry (debit accounts receivable and discounts given, credit tuition
+revenue) in the same transaction. The database rejects any entry whose lines don't sum to zero, and ledger rows can't
+be updated or deleted. Check it any time in Studio:
+
+```sql
+select * from ledger_health;     -- total_cents and imbalanced_entries must be 0
+select * from family_balances;   -- what each family owes
+```
+
+Calculation rules (discount order, rounding, sibling ranking) live in `packages/core` and are documented in
+[packages/core/src/discounts.ts](packages/core/src/discounts.ts) and
+[packages/core/src/invoice.ts](packages/core/src/invoice.ts).
 
 ## Seed data and test users
 
@@ -94,5 +114,5 @@ rollback;
 
 GitHub Actions runs two jobs on every push to `main` and every pull request:
 
-1. **checks** — lint, format check, typecheck, unit tests, Playwright e2e.
-2. **db** — starts Supabase in the runner, then runs the integration tests and pgTAP.
+1. **checks** — lint, format check, typecheck, unit tests.
+2. **db** — starts Supabase in the runner, then runs the integration tests, pgTAP and the Playwright e2e tests.

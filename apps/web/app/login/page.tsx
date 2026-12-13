@@ -1,0 +1,21 @@
+import { LoginForm } from "./login-form";
+
+export const metadata = { title: "Sign in · Tuition Billing Sandbox" };
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
+  return (
+    <main className="mx-auto flex max-w-sm flex-col gap-6 px-6 py-24">
+      <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
+      <LoginForm next={next} />
+      <p className="text-xs text-slate-500">
+        Local demo users: <code>accountant@maple.test</code> / <code>Password123!</code> (see
+        README).
+      </p>
+    </main>
+  );
+}

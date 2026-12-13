@@ -1,3 +1,12 @@
 export { createDb, withTransaction, healthcheck } from "./client";
 export type { Db, Tx, CreateDbOptions } from "./client";
+export { postEntry, ensureAccount } from "./ledger";
+export type { EntryKind, PostEntryInput, PostEntryResult } from "./ledger";
+export { runBillingForPeriod } from "./billing";
+export type { BillingSummary, RunBillingInput } from "./billing";
+export { postAdjustment, postAdjustmentSchema } from "./adjustments";
+export type { PostAdjustmentInput, PostAdjustmentResult } from "./adjustments";
+export { getStaffMemberships, requireStaff } from "./staff";
+export type { StaffMembership, StaffRole } from "./staff";
+export { setActor, toCents } from "./util";
 export type { Database, Json, Tables, TablesInsert, TablesUpdate } from "./types";
