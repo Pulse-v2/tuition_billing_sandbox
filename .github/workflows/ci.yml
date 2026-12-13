@@ -51,7 +51,8 @@ jobs:
           cache: pnpm
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pinned (matches local CLI); "latest" needs a GitHub API lookup that can hit rate limits.
+          version: 2.113.0
       - run: pnpm install --frozen-lockfile
       # Only Postgres (+ the services `supabase test db` needs) — skip the rest to save time.
       - run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor
