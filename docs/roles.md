@@ -1,0 +1,73 @@
+# Roles and access rules
+
+Access is decided by `memberships`: one row per (person, school) with a role. Every rule below is enforced in
+Postgres row level security (`supabase/migrations/0004_rls.sql`) and, from Phase 2 on, again in the route handlers.
+**No role can see or change another school's data.**
+
+| Role | Who | Scope |
+|---|---|---|
+| `admin` | School office lead | Everything in their school |
+| `accountant` | Bursar / billing staff | Money and family records in their school |
+| `parent` | A family's guardian with a login | Their own family only (`memberships.family_id`) |
+
+"Staff" = `admin` or `accountant`.
+
+## Read access
+
+| Table | admin | accountant | parent |
+|---|---|---|---|
+| schools | own school | own school | own school |
+| profiles | self + members of own school | self + members of own school | self |
+| memberships | own school | own school | own row |
+| families | own school | own school | own family |
+| guardians | own school | own school | own family |
+| students | own school | own school | own family |
+| fee_plans | own school | own school | — |
+| enrollments | own school | own school | — |
+| discounts | own school | own school | — |
+| family_discounts / student_discounts | own school | own school | — |
+| audit_log | own school | own school | — |
+| invoices, payments *(Phase 2+)* | own school | own school | own family |
+
+## Write access
+
+| Table | admin | accountant | parent |
+|---|---|---|---|
+| schools | update | — | — |
+| memberships | insert / update / delete | — | — |
+| families | insert / update / delete | insert / update | — |
+| guardians | insert / update / delete | insert / update / delete | update `email`, `phone` of **their own** guardian row |
+| students | insert / update / delete | — | — |
+| fee_plans | insert / update / delete | — | — |
+| enrollments | insert / update / delete | — | — |
+| discounts | insert / update / delete | — | — |
+| family_discounts / student_discounts | insert / update / delete | insert / update / delete | — |
+| profiles | — (created by trigger on sign-up) | — | — |
+| audit_log | — (written only by trigger) | — | — |
+| invoices, payments, adjustments *(Phase 2+)* | yes | yes | — |
+
+Notes:
+
+- The parent's column restriction on `guardians` is enforced by the `guardians_guard_parent_update` trigger (RLS is
+  row-level only).
+- `anon` (not signed in) has no privileges on any app table. `authenticated` never gets `TRUNCATE`.
+- `audit_log` is append-only for every role, including the database superuser (`private.forbid_mutation` trigger).
+- Service code (the worker, route handlers using the server connection) connects as a privileged role and bypasses
+  RLS; it must perform its own role/scope checks (CLAUDE.md rule 5).
+
+## Helper functions (`private` schema, not exposed through the Data API)
+
+| Function | Returns |
+|---|---|
+| `private.auth_role(school_id)` | the caller's role in that school, or null |
+| `private.is_staff(school_id)` | caller is admin or accountant there |
+| `private.is_admin(school_id)` | caller is admin there |
+| `private.auth_family_ids()` | family ids the caller belongs to as a parent |
+| `private.auth_school_ids()` | school ids the caller is a member of |
+| `private.is_staff_of_member(profile_id)` | caller is staff in a school where that profile is a member |
+
+## Audited tables
+
+`families`, `guardians`, `students`, `memberships`, `fee_plans`, `enrollments`, `discounts`, `family_discounts`,
+`student_discounts`. Each insert, update (except no-op updates) and delete writes one `audit_log` row with the actor
+(`auth.uid()`, null for service code), school, entity, entity id and before/after JSON.

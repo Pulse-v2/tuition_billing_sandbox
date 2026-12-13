@@ -4,7 +4,8 @@ A billing platform for private schools: families, students, fee plans, discounts
 (Stripe test mode) and a double-entry ledger. Its showcase is a live **System Monitor** and a **Chaos panel** that
 breaks things on purpose so you can watch the system recover.
 
-Status: **Phase 0** — tooling, tests and CI are wired; features arrive phase by phase (see [docs/PLAN.md](docs/PLAN.md)).
+Status: **Phase 1** — data model, roles, row level security and audit log; features arrive phase by phase (see
+[docs/PLAN.md](docs/PLAN.md)). Who can see and change what: [docs/roles.md](docs/roles.md).
 Project rules and architecture: [CLAUDE.md](CLAUDE.md).
 
 ## Repository layout
@@ -50,11 +51,44 @@ local Supabase project can use them at a time — run `supabase stop` in any oth
 | `pnpm test:db` | pgTAP tests in `supabase/tests` |
 | `pnpm test:e2e` | Playwright tests (starts the web dev server itself) |
 | `pnpm format` | Prettier |
+| `pnpm db:types` | Regenerate `packages/db/src/types.ts` from the local database (run after changing migrations) |
 
 ### Environment variables
 
 See [.env.example](.env.example). `DATABASE_URL` defaults to the local Supabase database in tests.
 `DEMO_TIME_SCALE` multiplies retry delays (`0.001` turns hours into seconds for demos).
+
+## Seed data and test users
+
+`supabase db reset` loads [supabase/seed.sql](supabase/seed.sql): two schools, each with an admin, an accountant,
+9 families (14 students, some siblings), 3 fee plans, a 10% sibling discount and a 25% scholarship. Ids are
+deterministic, so they are the same after every reset.
+
+All seeded users share the password **`Password123!`** (local and demo only).
+
+| School | Admin | Accountant | Parents (one per family) |
+|---|---|---|---|
+| Maple Grove Academy | `admin@maple.test` | `accountant@maple.test` | `parent1@maple.test` … `parent9@maple.test` |
+| Riverside Montessori | `admin@riverside.test` | `accountant@riverside.test` | `parent1@riverside.test` … `parent9@riverside.test` |
+
+`parentN` is the primary guardian of the school's N-th family (e.g. `parent3@maple.test` → Carter family, 3 children).
+
+### Query as a specific user in Studio
+
+Studio's SQL editor (http://localhost:54323) runs as the superuser, which bypasses RLS. To see what a user sees,
+impersonate them inside a transaction:
+
+```sql
+begin;
+select set_config('request.jwt.claims',
+  json_build_object('sub', id, 'role', 'authenticated')::text, true)
+from auth.users where email = 'parent3@maple.test';
+set local role authenticated;
+
+select name, status from public.families;   -- only "Carter family"
+select first_name, grade from public.students; -- only the Carter children
+rollback;
+```
 
 ## CI
 

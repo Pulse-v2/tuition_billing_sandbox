@@ -1,0 +1,637 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      audit_log: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          after: Json | null;
+          before: Json | null;
+          created_at: string;
+          entity: string;
+          entity_id: string;
+          id: string;
+          school_id: string;
+        };
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          after?: Json | null;
+          before?: Json | null;
+          created_at?: string;
+          entity: string;
+          entity_id: string;
+          id?: string;
+          school_id: string;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          after?: Json | null;
+          before?: Json | null;
+          created_at?: string;
+          entity?: string;
+          entity_id?: string;
+          id?: string;
+          school_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      discounts: {
+        Row: {
+          active: boolean;
+          created_at: string;
+          id: string;
+          kind: string;
+          name: string;
+          rule: Json;
+          school_id: string;
+          scope: string;
+          updated_at: string;
+          value: number;
+        };
+        Insert: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          name: string;
+          rule?: Json;
+          school_id: string;
+          scope: string;
+          updated_at?: string;
+          value: number;
+        };
+        Update: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          name?: string;
+          rule?: Json;
+          school_id?: string;
+          scope?: string;
+          updated_at?: string;
+          value?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "discounts_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      enrollments: {
+        Row: {
+          created_at: string;
+          ends_on: string | null;
+          fee_plan_id: string;
+          id: string;
+          school_id: string;
+          starts_on: string;
+          student_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          ends_on?: string | null;
+          fee_plan_id: string;
+          id?: string;
+          school_id: string;
+          starts_on: string;
+          student_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          ends_on?: string | null;
+          fee_plan_id?: string;
+          id?: string;
+          school_id?: string;
+          starts_on?: string;
+          student_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "enrollments_fee_plan_same_school_fk";
+            columns: ["fee_plan_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "fee_plans";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "enrollments_student_same_school_fk";
+            columns: ["student_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "students";
+            referencedColumns: ["id", "school_id"];
+          },
+        ];
+      };
+      families: {
+        Row: {
+          billing_email: string;
+          created_at: string;
+          id: string;
+          name: string;
+          phone: string | null;
+          school_id: string;
+          status: string;
+          stripe_customer_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          billing_email: string;
+          created_at?: string;
+          id?: string;
+          name: string;
+          phone?: string | null;
+          school_id: string;
+          status?: string;
+          stripe_customer_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          billing_email?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          phone?: string | null;
+          school_id?: string;
+          status?: string;
+          stripe_customer_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "families_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      family_discounts: {
+        Row: {
+          created_at: string;
+          discount_id: string;
+          family_id: string;
+          id: string;
+          school_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          discount_id: string;
+          family_id: string;
+          id?: string;
+          school_id: string;
+        };
+        Update: {
+          created_at?: string;
+          discount_id?: string;
+          family_id?: string;
+          id?: string;
+          school_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "family_discounts_discount_same_school_fk";
+            columns: ["discount_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "discounts";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "family_discounts_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "families";
+            referencedColumns: ["id", "school_id"];
+          },
+        ];
+      };
+      fee_plans: {
+        Row: {
+          active: boolean;
+          amount_cents: number;
+          created_at: string;
+          frequency: string;
+          id: string;
+          name: string;
+          school_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          active?: boolean;
+          amount_cents: number;
+          created_at?: string;
+          frequency?: string;
+          id?: string;
+          name: string;
+          school_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          amount_cents?: number;
+          created_at?: string;
+          frequency?: string;
+          id?: string;
+          name?: string;
+          school_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fee_plans_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      guardians: {
+        Row: {
+          created_at: string;
+          email: string | null;
+          family_id: string;
+          id: string;
+          is_primary: boolean;
+          name: string;
+          phone: string | null;
+          profile_id: string | null;
+          school_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          email?: string | null;
+          family_id: string;
+          id?: string;
+          is_primary?: boolean;
+          name: string;
+          phone?: string | null;
+          profile_id?: string | null;
+          school_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          email?: string | null;
+          family_id?: string;
+          id?: string;
+          is_primary?: boolean;
+          name?: string;
+          phone?: string | null;
+          profile_id?: string | null;
+          school_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "guardians_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "families";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "guardians_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      memberships: {
+        Row: {
+          created_at: string;
+          family_id: string | null;
+          id: string;
+          profile_id: string;
+          role: string;
+          school_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          family_id?: string | null;
+          id?: string;
+          profile_id: string;
+          role: string;
+          school_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          family_id?: string | null;
+          id?: string;
+          profile_id?: string;
+          role?: string;
+          school_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "memberships_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "families";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "memberships_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "memberships_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profiles: {
+        Row: {
+          created_at: string;
+          email: string;
+          full_name: string;
+          id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          email: string;
+          full_name?: string;
+          id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          email?: string;
+          full_name?: string;
+          id?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      schools: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          timezone: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          timezone?: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          timezone?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      student_discounts: {
+        Row: {
+          created_at: string;
+          discount_id: string;
+          id: string;
+          school_id: string;
+          student_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          discount_id: string;
+          id?: string;
+          school_id: string;
+          student_id: string;
+        };
+        Update: {
+          created_at?: string;
+          discount_id?: string;
+          id?: string;
+          school_id?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "student_discounts_discount_same_school_fk";
+            columns: ["discount_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "discounts";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "student_discounts_student_same_school_fk";
+            columns: ["student_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "students";
+            referencedColumns: ["id", "school_id"];
+          },
+        ];
+      };
+      students: {
+        Row: {
+          created_at: string;
+          family_id: string;
+          first_name: string;
+          grade: string;
+          id: string;
+          last_name: string;
+          school_id: string;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          family_id: string;
+          first_name: string;
+          grade: string;
+          id?: string;
+          last_name: string;
+          school_id: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          family_id?: string;
+          first_name?: string;
+          grade?: string;
+          id?: string;
+          last_name?: string;
+          school_id?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "students_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "families";
+            referencedColumns: ["id", "school_id"];
+          },
+        ];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      [_ in never]: never;
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+};
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R;
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R;
+      }
+      ? R
+      : never
+    : never;
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I;
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I;
+      }
+      ? I
+      : never
+    : never;
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U;
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U;
+      }
+      ? U
+      : never
+    : never;
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never;
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    keyof DefaultSchema["CompositeTypes"] | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never;
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const;
