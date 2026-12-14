@@ -2,7 +2,20 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import type { JobStatus, MonitorHeartbeat, MonitorJob, MonitorState } from "./types";
+import type {
+  JobStatus,
+  MonitorHeartbeat,
+  MonitorJob,
+  MonitorState,
+  MonitorWebhookEvent,
+} from "./types";
+import { formatDuration } from "./format";
+import {
+  WebhookTable,
+  type WebhookEventRow,
+  fromWebhookRow,
+  mergeWebhookEvent,
+} from "./webhook-table";
 
 /** A worker counts as alive if it beat within this window (it beats every 5 s). */
 const LIVE_WINDOW_MS = 15_000;
@@ -79,26 +92,23 @@ function workerState(hb: MonitorHeartbeat, now: number): WorkerState {
   return now - Date.parse(hb.lastSeenAt) < LIVE_WINDOW_MS ? "live" : "stale";
 }
 
-function formatDuration(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ${s % 60}s`;
-  return `${Math.floor(m / 60)}h ${m % 60}m`;
-}
-
 export function MonitorView({
   schoolId,
   initialJobs,
   initialHeartbeats,
+  initialWebhookEvents,
 }: {
   schoolId: string;
   initialJobs: MonitorJob[];
   initialHeartbeats: MonitorHeartbeat[];
+  initialWebhookEvents: MonitorWebhookEvent[];
 }) {
   const [jobs, setJobs] = useState(() => new Map(initialJobs.map((j) => [j.id, j])));
   const [heartbeats, setHeartbeats] = useState(
     () => new Map(initialHeartbeats.map((h) => [h.workerId, h])),
+  );
+  const [webhookEvents, setWebhookEvents] = useState(
+    () => new Map(initialWebhookEvents.map((e) => [e.id, e])),
   );
   const [realtime, setRealtime] = useState<string>("connecting");
   // null until mounted: relative times are client-only, so server and client render the same markup.
@@ -145,6 +155,24 @@ export function MonitorView({
           const hb = fromHeartbeatRow(change.new as HeartbeatRow);
           setHeartbeats((prev) => new Map(prev).set(hb.workerId, hb));
         },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "webhook_events",
+          filter: `school_id=eq.${schoolId}`,
+        },
+        (change) => {
+          if (change.eventType === "DELETE") return;
+          const event = fromWebhookRow(change.new as WebhookEventRow);
+          setWebhookEvents((prev) => {
+            const next = new Map(prev);
+            mergeWebhookEvent(next, event);
+            return next;
+          });
+        },
       );
 
     // Catch up on anything that changed between the server render and the subscription becoming active.
@@ -166,6 +194,11 @@ export function MonitorView({
             const current = next.get(hb.workerId);
             if (!current || current.lastSeenAt <= hb.lastSeenAt) next.set(hb.workerId, hb);
           }
+          return next;
+        });
+        setWebhookEvents((prev) => {
+          const next = new Map(prev);
+          for (const event of state.webhookEvents) mergeWebhookEvent(next, event);
           return next;
         });
       } catch {
@@ -386,6 +419,8 @@ export function MonitorView({
           </tbody>
         </table>
       </div>
+
+      <WebhookTable events={[...webhookEvents.values()]} now={now} />
     </div>
   );
 }

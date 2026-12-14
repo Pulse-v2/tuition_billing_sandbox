@@ -1,4 +1,4 @@
-import type { Job, WorkerHeartbeat } from "@tbs/db";
+import type { Job, WebhookEventSummary, WorkerHeartbeat } from "@tbs/db";
 
 export type JobStatus = Job["status"];
 
@@ -24,9 +24,24 @@ export interface MonitorHeartbeat {
   jobsProcessed: number;
 }
 
+export type WebhookStatus = WebhookEventSummary["status"];
+
+export interface MonitorWebhookEvent {
+  id: string;
+  stripeEventId: string;
+  type: string;
+  status: WebhookStatus;
+  error: string | null;
+  /** 1 + redeliveries of the same Stripe event id. */
+  deliveries: number;
+  receivedAt: string;
+  updatedAt: string;
+}
+
 export interface MonitorState {
   jobs: MonitorJob[];
   heartbeats: MonitorHeartbeat[];
+  webhookEvents: MonitorWebhookEvent[];
 }
 
 export function toMonitorJob(j: Job): MonitorJob {
@@ -50,5 +65,18 @@ export function toMonitorHeartbeat(h: WorkerHeartbeat): MonitorHeartbeat {
     lastSeenAt: h.lastSeenAt.toISOString(),
     stoppedAt: h.stoppedAt?.toISOString() ?? null,
     jobsProcessed: h.jobsProcessed,
+  };
+}
+
+export function toMonitorWebhookEvent(e: WebhookEventSummary): MonitorWebhookEvent {
+  return {
+    id: e.id,
+    stripeEventId: e.stripeEventId,
+    type: e.type,
+    status: e.status,
+    error: e.error,
+    deliveries: 1 + e.duplicateCount,
+    receivedAt: e.receivedAt.toISOString(),
+    updatedAt: e.updatedAt.toISOString(),
   };
 }

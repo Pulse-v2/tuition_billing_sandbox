@@ -12,6 +12,8 @@ export interface JobContext {
   now: () => Date;
   /** Injected randomness, so demo/flaky behaviour is deterministic in tests. */
   random: () => number;
+  /** DEMO_TIME_SCALE, for handlers that schedule follow-up work (dunning). */
+  timeScale: number;
 }
 
 /**

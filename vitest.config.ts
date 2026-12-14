@@ -23,6 +23,15 @@ export default defineConfig({
           hookTimeout: 30_000,
         },
       },
+      {
+        test: {
+          name: "stripe",
+          // Live Stripe test mode; skipped unless STRIPE_SECRET_KEY is set. Not run in CI.
+          include: ["packages/*/test/**/*.stripe.test.ts"],
+          environment: "node",
+          testTimeout: 60_000,
+        },
+      },
     ],
   },
 });

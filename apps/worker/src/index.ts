@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { createDb } from "@tbs/db";
 import pino from "pino";
 import { loadConfig } from "./config";
-import { handlers } from "./handlers";
+import { createStripe } from "@tbs/payments";
+import { createHandlers } from "./handlers";
 import { scheduleBilling } from "./scheduler";
 import { createWorker } from "./worker";
 
@@ -15,6 +16,12 @@ const VERSION = process.env.npm_package_version ?? "0.0.0";
 const config = loadConfig();
 const log = pino({ name: "worker", level: config.logLevel });
 const db = createDb(config.databaseUrl, { max: config.concurrency + 3 });
+const stripe = config.stripeSecretKey ? createStripe(config.stripeSecretKey) : null;
+if (!stripe)
+  log.warn(
+    "STRIPE_SECRET_KEY not set: invoice.charge jobs stay queued until a worker with a key runs",
+  );
+const handlers = createHandlers({ stripe });
 
 const worker = createWorker({
   db,
@@ -71,6 +78,7 @@ log.info(
     concurrency: config.concurrency,
     scheduler: config.schedulerEnabled,
     time_scale: config.timeScale,
+    types: Object.keys(handlers),
   },
   "worker started",
 );

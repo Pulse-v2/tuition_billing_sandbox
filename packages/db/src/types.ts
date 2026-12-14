@@ -201,6 +201,7 @@ export type Database = {
         Row: {
           billing_email: string;
           created_at: string;
+          default_payment_method_id: string | null;
           id: string;
           name: string;
           phone: string | null;
@@ -212,6 +213,7 @@ export type Database = {
         Insert: {
           billing_email: string;
           created_at?: string;
+          default_payment_method_id?: string | null;
           id?: string;
           name: string;
           phone?: string | null;
@@ -223,6 +225,7 @@ export type Database = {
         Update: {
           billing_email?: string;
           created_at?: string;
+          default_payment_method_id?: string | null;
           id?: string;
           name?: string;
           phone?: string | null;
@@ -766,6 +769,83 @@ export type Database = {
           },
         ];
       };
+      payments: {
+        Row: {
+          amount_cents: number;
+          attempt_no: number;
+          created_at: string;
+          failure_code: string | null;
+          failure_message: string | null;
+          family_id: string;
+          id: string;
+          invoice_id: string;
+          journal_entry_id: string | null;
+          school_id: string;
+          status: string;
+          stripe_payment_intent_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          amount_cents: number;
+          attempt_no: number;
+          created_at?: string;
+          failure_code?: string | null;
+          failure_message?: string | null;
+          family_id: string;
+          id?: string;
+          invoice_id: string;
+          journal_entry_id?: string | null;
+          school_id: string;
+          status?: string;
+          stripe_payment_intent_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          amount_cents?: number;
+          attempt_no?: number;
+          created_at?: string;
+          failure_code?: string | null;
+          failure_message?: string | null;
+          family_id?: string;
+          id?: string;
+          invoice_id?: string;
+          journal_entry_id?: string | null;
+          school_id?: string;
+          status?: string;
+          stripe_payment_intent_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payments_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "families";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "payments_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_balances";
+            referencedColumns: ["family_id", "school_id"];
+          },
+          {
+            foreignKeyName: "payments_invoice_same_school_fk";
+            columns: ["invoice_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "payments_journal_entry_id_fkey";
+            columns: ["journal_entry_id"];
+            isOneToOne: false;
+            referencedRelation: "journal_entries";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -904,6 +984,59 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "family_balances";
             referencedColumns: ["family_id", "school_id"];
+          },
+        ];
+      };
+      webhook_events: {
+        Row: {
+          duplicate_count: number;
+          error: string | null;
+          id: string;
+          last_duplicate_at: string | null;
+          payload: Json;
+          processed_at: string | null;
+          received_at: string;
+          school_id: string | null;
+          status: string;
+          stripe_event_id: string;
+          type: string;
+          updated_at: string;
+        };
+        Insert: {
+          duplicate_count?: number;
+          error?: string | null;
+          id?: string;
+          last_duplicate_at?: string | null;
+          payload: Json;
+          processed_at?: string | null;
+          received_at?: string;
+          school_id?: string | null;
+          status?: string;
+          stripe_event_id: string;
+          type: string;
+          updated_at?: string;
+        };
+        Update: {
+          duplicate_count?: number;
+          error?: string | null;
+          id?: string;
+          last_duplicate_at?: string | null;
+          payload?: Json;
+          processed_at?: string | null;
+          received_at?: string;
+          school_id?: string | null;
+          status?: string;
+          stripe_event_id?: string;
+          type?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "webhook_events_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
           },
         ];
       };

@@ -1,4 +1,10 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+
+// Tests sign Stripe events with STRIPE_WEBHOOK_SECRET from the repo-root .env.local (same file the app reads).
+const rootEnv = path.resolve(import.meta.dirname, "../../.env.local");
+if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const PORT = 3000;
 const isCI = !!process.env.CI;

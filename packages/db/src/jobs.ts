@@ -9,6 +9,9 @@ export const JOB_TYPES = {
   billingRun: "billing.run",
   demoSleep: "demo.sleep",
   demoFlaky: "demo.flaky",
+  invoiceCharge: "invoice.charge",
+  stripeEventProcess: "stripe.event.process",
+  notifyPastDue: "notify.past_due",
 } as const;
 
 export const billingRunPayload = z.object({
@@ -34,3 +37,26 @@ export type DemoFlakyPayload = z.infer<typeof demoFlakyPayload>;
 export function scheduledBillingKey(schoolId: string, period: string): string {
   return `billing:${schoolId}:${period}`;
 }
+
+/** Charge attempt `attemptNo` of an invoice to the family's saved card. */
+export const invoiceChargePayload = z.object({
+  invoiceId: z.guid(),
+  attemptNo: z.number().int().min(1),
+});
+export type InvoiceChargePayload = z.infer<typeof invoiceChargePayload>;
+
+/** Idempotency key of a charge job: one job per invoice attempt (billing run, dunning retries). */
+export function invoiceChargeKey(invoiceId: string, attemptNo: number): string {
+  return `invoice.charge:${invoiceId}:${attemptNo}`;
+}
+
+/** Apply a stored Stripe event (webhook_events row). */
+export const stripeEventProcessPayload = z.object({
+  webhookEventId: z.guid(),
+});
+export type StripeEventProcessPayload = z.infer<typeof stripeEventProcessPayload>;
+
+export const notifyPastDuePayload = z.object({
+  invoiceId: z.guid(),
+});
+export type NotifyPastDuePayload = z.infer<typeof notifyPastDuePayload>;

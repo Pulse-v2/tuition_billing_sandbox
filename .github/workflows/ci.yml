@@ -56,6 +56,8 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
             echo "DEMO_TIME_SCALE=1"
+            # Not a real secret: e2e signs its own test events with it.
+            echo "STRIPE_WEBHOOK_SECRET=whsec_ci_dummy_secret"
           } > .env.local
       - run: pnpm test:integration
         env:

@@ -12,7 +12,9 @@ import {
   type Period,
 } from "@tbs/core";
 import { withTransaction, type Db } from "./client";
+import { invoiceChargeKey, JOB_TYPES } from "./jobs";
 import { postEntry } from "./ledger";
+import { enqueue } from "./queue";
 import { setActor, toCents } from "./util";
 
 export interface RunBillingInput {
@@ -73,7 +75,8 @@ function groupBy<T, K>(items: readonly T[], key: (item: T) => K): Map<K, T[]> {
 /**
  * Create this period's invoice for every active family of a school.
  *
- * Each family is billed in its own transaction: invoice + lines + journal entry commit together or not at all.
+ * Each family is billed in its own transaction: invoice + lines + journal entry + the first `invoice.charge` job
+ * commit together or not at all.
  * `unique (family_id, period)` with ON CONFLICT DO NOTHING makes the run idempotent and safe to run concurrently:
  * a second run (or a parallel one) skips families that already have an invoice.
  */
@@ -216,6 +219,16 @@ export async function runBillingForPeriod(db: Db, input: RunBillingInput): Promi
           createdBy: input.actorId,
           lines: invoiceEntryLines({ familyId: family.id, ...invoice }),
         });
+
+        // Outbox: the first charge attempt commits with the invoice, or not at all.
+        if (invoice.totalCents > 0) {
+          await enqueue(tx, {
+            type: JOB_TYPES.invoiceCharge,
+            schoolId,
+            payload: { invoiceId: id, attemptNo: 1 },
+            idempotencyKey: invoiceChargeKey(id, 1),
+          });
+        }
 
         return id;
       });

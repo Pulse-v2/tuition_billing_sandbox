@@ -37,6 +37,7 @@ export default async function MonitorPage() {
           schoolId={staff.schoolId}
           initialJobs={state.jobs}
           initialHeartbeats={state.heartbeats}
+          initialWebhookEvents={state.webhookEvents}
         />
       </main>
     </>

@@ -19,6 +19,8 @@ const envSchema = z.object({
     .transform((v) => v === "true" || v === "1"),
   SCHEDULER_INTERVAL_MS: intFromEnv(60_000, 1_000),
   DEMO_TIME_SCALE: z.string().optional(),
+  // Test-mode key only (createStripe refuses live keys). Empty = invoice.charge is not handled by this worker.
+  STRIPE_SECRET_KEY: z.string().trim().optional(),
   LOG_LEVEL: z.string().default("info"),
 });
 
@@ -46,6 +48,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     schedulerEnabled: c.SCHEDULER_ENABLED,
     schedulerIntervalMs: c.SCHEDULER_INTERVAL_MS,
     timeScale: parseTimeScale(c.DEMO_TIME_SCALE),
+    stripeSecretKey: c.STRIPE_SECRET_KEY || null,
     logLevel: c.LOG_LEVEL,
   };
 }

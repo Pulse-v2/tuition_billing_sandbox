@@ -81,3 +81,20 @@ export function adjustmentEntryLines(familyId: string, amountCents: Cents): Entr
   assertBalanced(lines);
   return lines;
 }
+
+/**
+ * Journal lines for a card payment received through Stripe (amount > 0).
+ *   cash_stripe   +amount   (debit: money is now in the Stripe balance)
+ *   AR (family)   −amount   (credit: the family owes less)
+ */
+export function paymentEntryLines(familyId: string, amountCents: Cents): EntryLine[] {
+  if (!isCents(amountCents) || amountCents <= 0) {
+    throw new UnbalancedEntryError(`payment amount must be a positive integer, got ${amountCents}`);
+  }
+  const lines: EntryLine[] = [
+    { account: { code: "cash_stripe" }, amountCents },
+    { account: { code: "accounts_receivable", familyId }, amountCents: -amountCents },
+  ];
+  assertBalanced(lines);
+  return lines;
+}

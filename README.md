@@ -16,6 +16,7 @@ apps/web       Next.js (App Router, Tailwind) — staff UI, parent portal, Monit
 apps/worker    Node 22 worker — job queue consumer and scheduler
 packages/core  pure domain logic (no I/O)
 packages/db    Postgres client (postgres.js), transactions, queue and ledger helpers
+packages/payments  Stripe (test mode): charges, webhook intake, event processing, stripe:seed
 supabase/      migrations, seed, pgTAP tests
 ```
 
@@ -40,6 +41,11 @@ pnpm --filter @tbs/web exec playwright install chromium   # once, for e2e tests
 The local stack uses Supabase's default ports (API 54321, Postgres 54322, Studio http://localhost:54323). Only one
 local Supabase project can use them at a time — run `supabase stop` in any other project first.
 
+On Windows, if `supabase start` fails with "bind: An attempt was made to access a socket in a way forbidden by its
+access permissions", Windows has reserved the port range (check with
+`netsh int ipv4 show excludedportrange protocol=tcp`). In an Administrator PowerShell run `net stop winnat` then
+`net start winnat`, then start Supabase again.
+
 ### Everyday commands
 
 | Command | What it does |
@@ -51,6 +57,8 @@ local Supabase project can use them at a time — run `supabase stop` in any oth
 | `pnpm test:integration` | DB integration tests against local Supabase |
 | `pnpm test:db` | pgTAP tests in `supabase/tests` |
 | `pnpm test:e2e` | Playwright tests (starts the web dev server and a worker itself) |
+| `pnpm test:stripe` | Live tests against Stripe test mode (skipped unless `STRIPE_SECRET_KEY` is set; not in CI) |
+| `pnpm stripe:seed` | Create a Stripe test customer + saved card for every family (needs `STRIPE_SECRET_KEY`) |
 | `pnpm format` | Prettier |
 | `pnpm db:types` | Regenerate `packages/db/src/types.ts` from the local database (run after changing migrations) |
 
@@ -127,6 +135,51 @@ pnpm --filter @tbs/worker dev
 3. Start the worker again. Once the 30 s lease expires the stuck jobs are reclaimed (attempts 2/5) and finish.
 4. Click **Enqueue 20 demo.flaky**. Each attempt fails with probability 0.6, so you see retries with "Next run in …"
    countdowns, and a few jobs end `dead` after 4 attempts.
+
+## Payments (Stripe test mode)
+
+Invoices are charged automatically to each family's saved test card. The flow:
+
+1. **Billing run** creates the invoice and, in the same transaction, an `invoice.charge` job (attempt 1).
+2. **`invoice.charge`** (worker) creates an off-session PaymentIntent with the Stripe idempotency key
+   `charge:{invoice_id}:{attempt_no}` and records a `pending` payment. If the job crashes after Stripe charged, the
+   retry sends the same key and Stripe returns the same PaymentIntent, so a card is never charged twice. A declined
+   card is a normal outcome here, not a job failure.
+3. **Stripe sends a webhook** to `POST /api/webhooks/stripe`. The route verifies the signature (bad → 400, nothing
+   stored), inserts the event into the `webhook_events` inbox and enqueues `stripe.event.process`, all in one
+   transaction, then answers 200. A redelivered event id only increments `duplicate_count`.
+4. **`stripe.event.process`** (worker) applies the event in one transaction:
+   - `payment_intent.succeeded` → payment `succeeded`, invoice `paid`, ledger entry (debit `cash_stripe`, credit the
+     family's AR) with idempotency key `pi:{id}:succeeded`.
+   - `payment_intent.payment_failed` → payment `failed`, then a retry `invoice.charge` after 1 h, 1 day and 3 days
+     (× `DEMO_TIME_SCALE`). After the 4th failed attempt the invoice is `past_due` and a `notify.past_due` job is
+     enqueued (a stub until Phase 7).
+   - Out-of-order safe: a `payment_failed` that arrives after the payment succeeded or the invoice was paid changes
+     nothing (rules in [packages/core/src/payments.ts](packages/core/src/payments.ts)).
+   - Other event types, and PaymentIntents this app did not create, are stored and marked `ignored`.
+
+Without `STRIPE_SECRET_KEY` the worker does not handle `invoice.charge`: those jobs stay queued (visible on the
+Monitor) until a worker with a key runs. Only test keys (`sk_test_…`) are accepted.
+
+### Running it against Stripe
+
+You need a Stripe account (test mode) and the [Stripe CLI](https://docs.stripe.com/stripe-cli)
+(`winget install Stripe.StripeCLI`, then `stripe login`).
+
+1. Put your test secret key in `.env.local`: `STRIPE_SECRET_KEY=sk_test_…`.
+2. Forward webhooks and copy the printed `whsec_…` into `.env.local` as `STRIPE_WEBHOOK_SECRET`:
+   ```bash
+   stripe listen --forward-to localhost:3000/api/webhooks/stripe
+   ```
+3. `pnpm stripe:seed`. Every family gets a customer with `pm_card_visa`, except the **Carter** family (Maple) and
+   the **Jensen** family (Riverside), who get `pm_card_chargeCustomerFail`: their cards attach but every charge is
+   declined.
+4. For a quick dunning demo set `DEMO_TIME_SCALE=0.0001` (1 h → 0.4 s, 1 day → 9 s, 3 days → 26 s).
+5. `pnpm dev`, sign in as `accountant@maple.test` and run billing for a month (or let the scheduler do it).
+
+On `/monitor` you see `invoice.charge` jobs, then webhook events arriving, and invoices become `paid`. Carter's
+charges fail and retry with growing delays, then the invoice goes `past_due`. Resend an event with
+`stripe events resend evt_…`: it shows as a duplicate (×2) and the ledger does not change.
 
 ## Seed data and test users
 

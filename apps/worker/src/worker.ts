@@ -152,7 +152,14 @@ export function createWorker(options: WorkerOptions): Worker {
     try {
       const handler = handlers[job.type];
       if (!handler) throw new PermanentJobError(`no handler for job type ${job.type}`);
-      const result = await handler.run(job.payload, { db, job, log: jobLog, now: clock, random });
+      const result = await handler.run(job.payload, {
+        db,
+        job,
+        log: jobLog,
+        now: clock,
+        random,
+        timeScale,
+      });
       outcome = { ok: true, result };
     } catch (error) {
       outcome = { ok: false, error };

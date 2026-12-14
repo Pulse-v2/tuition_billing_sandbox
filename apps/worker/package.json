@@ -12,6 +12,8 @@
   "dependencies": {
     "@tbs/core": "workspace:*",
     "@tbs/db": "workspace:*",
+    "@tbs/payments": "workspace:*",
+    "stripe": "^23.3.0",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },

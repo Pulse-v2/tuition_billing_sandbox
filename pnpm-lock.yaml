@@ -211,6 +211,9 @@ importers:
       '@tbs/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@tbs/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       next:
         specifier: ^16.5.1
         version: 16.5.1(@babel/core@7.29.19(supports-color@7.2.0))(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -251,9 +254,15 @@ importers:
       '@tbs/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@tbs/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       pino:
         specifier: ^10.4.0
         version: 10.4.0
+      stripe:
+        specifier: ^23.3.0
+        version: 23.3.0(@types/node@22.20.8)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -278,6 +287,25 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/payments:
+    dependencies:
+      '@tbs/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tbs/db':
+        specifier: workspace:*
+        version: link:../db
+      stripe:
+        specifier: ^23.3.0
+        version: 23.3.0(@types/node@22.20.8)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
 
 packages:
 
@@ -2843,6 +2871,15 @@ packages:
   strip-json-comments@3.1.1:
     resolution: {integrity: sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig==}
     engines: {node: '>=8'}
+
+  stripe@23.3.0:
+    resolution: {integrity: sha512-bRi5Ow6G0/d+S+lOhlLnpMUqg5j0ZmW/64/GO+Y37VuJghaRctpF0ypnUcC9WKlFczzyFOgZImZsEfR6PPXG6w==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@types/node': '>=20'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
 
   styled-jsx@5.1.6:
     resolution: {integrity: sha512-qSVyDTeMotdvQYoHWLNGwRFJHC+i+ZvdBRYosOFgC+Wg1vx4frN2/RG/NA7SYqqvKNLf39P2LSRA2pu6n0XYZA==}
@@ -5649,6 +5686,10 @@ snapshots:
   strip-bom@3.0.0: {}
 
   strip-json-comments@3.1.1: {}
+
+  stripe@23.3.0(@types/node@22.20.8):
+    optionalDependencies:
+      '@types/node': 22.20.8
 
   styled-jsx@5.1.6(@babel/core@7.29.19(supports-color@7.2.0))(react@19.3.1):
     dependencies:

@@ -1,0 +1,22 @@
+{
+  "name": "@tbs/payments",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "stripe:seed": "tsx scripts/stripe-seed.ts"
+  },
+  "dependencies": {
+    "@tbs/core": "workspace:*",
+    "@tbs/db": "workspace:*",
+    "stripe": "^23.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}
