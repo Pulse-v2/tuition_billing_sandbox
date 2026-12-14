@@ -44,7 +44,7 @@ jobs:
           # Pinned (matches local CLI); "latest" needs a GitHub API lookup that can hit rate limits.
           version: 2.113.0
       - run: pnpm install --frozen-lockfile
-      # Postgres, Auth, REST and the gateway are needed (e2e signs in); skip the rest to save time.
+      # Postgres, Auth, REST, Storage (PDFs), Realtime and the gateway are needed; skip the rest to save time.
       - run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor
       - name: Write .env.local from the local stack
         run: |
@@ -53,6 +53,8 @@ jobs:
             echo "DATABASE_URL=$DB_URL"
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            # Local stack's well-known dev key: the worker uploads PDFs, the web app signs download links.
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
             echo "DEMO_TIME_SCALE=1"

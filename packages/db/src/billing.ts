@@ -12,7 +12,8 @@ import {
   type Period,
 } from "@tbs/core";
 import { withTransaction, type Db } from "./client";
-import { invoiceChargeKey, JOB_TYPES } from "./jobs";
+import { BACKGROUND_PRIORITY, documentInvoicePdfKey, invoiceChargeKey, JOB_TYPES } from "./jobs";
+import { queueNotification } from "./notifications";
 import { postEntry } from "./ledger";
 import { enqueue } from "./queue";
 import { setActor, toCents } from "./util";
@@ -229,6 +230,23 @@ export async function runBillingForPeriod(db: Db, input: RunBillingInput): Promi
             idempotencyKey: invoiceChargeKey(id, 1),
           });
         }
+
+        // Outbox: the invoice PDF and the "invoice issued" email are decided with the invoice too.
+        await enqueue(tx, {
+          type: JOB_TYPES.documentInvoicePdf,
+          schoolId,
+          payload: { invoiceId: id },
+          idempotencyKey: documentInvoicePdfKey(id),
+          priority: BACKGROUND_PRIORITY,
+        });
+        await queueNotification(tx, {
+          familyId: family.id,
+          invoiceId: id,
+          template: "invoice_issued",
+          channels: ["email"],
+          data: { amountCents: invoice.totalCents, period, dueDate: invoice.dueDate },
+          eventKey: id,
+        });
 
         return id;
       });

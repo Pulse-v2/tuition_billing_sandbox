@@ -1,14 +1,17 @@
 import { JOB_TYPES } from "@tbs/db";
+import type { StorageClient } from "@tbs/documents";
 import type { Stripe, StripeMode } from "@tbs/payments";
 import { billingRunHandler } from "./billing";
 import { chaosSetCardHandler } from "./chaos";
 import { demoFlakyHandler, demoSleepHandler } from "./demo";
+import { invoicePdfHandler, statementPdfHandler } from "./documents";
 import {
-  invoiceChargeHandler,
   notifyPastDueHandler,
   notifyReminderHandler,
-  stripeEventProcessHandler,
-} from "./payments";
+  notifySendHandler,
+  type NotificationProviders,
+} from "./notifications";
+import { invoiceChargeHandler, stripeEventProcessHandler } from "./payments";
 import type { HandlerRegistry } from "./types";
 
 export { defineHandler } from "./types";
@@ -20,6 +23,10 @@ export interface CreateHandlersOptions {
   stripeMode?: StripeMode;
   /** Obey chaos flags (CHAOS_ENABLED=true). */
   chaosEnabled?: boolean;
+  /** Supabase Storage (service role); null = no document jobs on this worker. */
+  storage?: StorageClient | null;
+  /** Email / SMS providers; none = no notify.send on this worker. */
+  providers?: NotificationProviders;
 }
 
 /** Handlers that need no external configuration (chaos flags off). */
@@ -28,10 +35,20 @@ export const handlers: HandlerRegistry = createHandlers();
 /**
  * Every handler this worker runs. The worker only claims these types, so without Stripe (no key, no fake) the
  * card jobs — invoice.charge and chaos.set_card — simply stay queued until a worker with Stripe picks them up.
+ * The same goes for document jobs without Storage credentials and notify.send without providers.
  */
 export function createHandlers(options: CreateHandlersOptions = {}): HandlerRegistry {
   const chaosEnabled = options.chaosEnabled ?? false;
   const base: HandlerRegistry = {
+    ...(options.storage
+      ? {
+          [JOB_TYPES.documentInvoicePdf]: invoicePdfHandler(options.storage),
+          [JOB_TYPES.documentStatementPdf]: statementPdfHandler(options.storage),
+        }
+      : {}),
+    ...(options.providers && Object.keys(options.providers).length > 0
+      ? { [JOB_TYPES.notifySend]: notifySendHandler(options.providers) }
+      : {}),
     [JOB_TYPES.billingRun]: billingRunHandler,
     [JOB_TYPES.demoSleep]: demoSleepHandler,
     [JOB_TYPES.demoFlaky]: demoFlakyHandler,

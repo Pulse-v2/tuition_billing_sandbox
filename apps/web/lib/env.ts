@@ -19,6 +19,10 @@ const serverEnvSchema = z.object({
   STRIPE_SECRET_KEY: z.string().trim().optional(),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().trim().optional(),
   STRIPE_FAKE: flag,
+  // Server only: signs short-lived download links for PDFs in the private "documents" bucket. Without it the
+  // download route answers 503.
+  SUPABASE_URL: z.string().trim().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().trim().optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

@@ -24,6 +24,7 @@ export default defineConfig({
         },
         test: {
           name: "integration",
+          globalSetup: ["./packages/db/test/global-teardown.ts"],
           // Needs the local Supabase stack (`supabase start`).
           include: [
             "packages/*/test/**/*.integration.test.ts",

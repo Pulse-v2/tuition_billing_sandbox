@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import { PermanentJobError } from "@tbs/core";
+import { PermanentJobError, RetryLaterError } from "@tbs/core";
 import {
   createDb,
   enqueue,
@@ -158,6 +158,31 @@ describe("worker", () => {
     });
     expect(calls).toBe(3);
     expect(worker.stats).toMatchObject({ retried: 2, dead: 1 });
+  });
+
+  it("RetryLaterError: the retry waits at least Retry-After, even with a tiny time scale", async () => {
+    const type = uniqueType("retry-after");
+    const worker = startWorker(
+      {
+        [type]: defineHandler(z.object({}), async () => {
+          throw new RetryLaterError(15_000, "provider 503");
+        }),
+      },
+      { timeScale: 0.0001 },
+    );
+    const { jobId } = await enqueue(db, { type, maxAttempts: 5 });
+    const before = Date.now();
+    await worker.start();
+
+    await waitFor(
+      async () =>
+        (await getJob(db, jobId))?.attempts === 1 && (await getJob(db, jobId))?.status === "queued",
+    );
+    const job = await getJob(db, jobId);
+    expect(job?.lastError).toContain("provider 503");
+    expect(job!.runAt.getTime()).toBeGreaterThanOrEqual(before + 15_000);
+    await worker.stop();
+    await db`delete from public.jobs where id = ${jobId}`;
   });
 
   it("bad payloads, unknown types and PermanentJobError fail permanently (no retry)", async () => {

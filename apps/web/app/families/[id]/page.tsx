@@ -1,9 +1,10 @@
-import { formatBasisPoints, formatUsd, NotFoundError } from "@tbs/core";
+import { currentPeriod, formatBasisPoints, formatUsd, NotFoundError } from "@tbs/core";
 import {
   familyAuditHistory,
   familyStatement,
   getFamilyDetail,
   listDiscounts,
+  listFamilyDocuments,
   listFeePlans,
   type AuditEntry,
   type FamilyDetail,
@@ -12,6 +13,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { AccessDenied } from "@/components/access-denied";
+import { DocumentsPanel } from "@/components/documents-panel";
 import { FamilyStatus, InvoiceStatus, PaymentStatus } from "@/components/status";
 import { requireStaffPage } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -85,11 +87,12 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
-  const [statement, audit, plans, discounts] = await Promise.all([
+  const [statement, audit, plans, discounts, documents] = await Promise.all([
     familyStatement(db(), family.id),
     familyAuditHistory(db(), { schoolId: staff.schoolId, familyId: family.id }),
     listFeePlans(db(), staff.schoolId),
     listDiscounts(db(), staff.schoolId),
+    listFamilyDocuments(db(), family.id),
   ]);
 
   const isAdmin = staff.role === "admin";
@@ -249,6 +252,13 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                 </tbody>
               </table>
             </Panel>
+
+            <DocumentsPanel
+              documents={documents.documents}
+              pendingPeriods={documents.pendingStatementPeriods}
+              generateUrl={`/api/families/${family.id}/statements`}
+              currentPeriod={currentPeriod(new Date(), tz)}
+            />
 
             <Panel title="Ledger statement" aside="Accounts receivable, running balance">
               <div className="max-h-[22rem] overflow-y-auto">

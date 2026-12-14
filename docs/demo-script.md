@@ -98,6 +98,22 @@ The write was inside a transaction, so Postgres rolled it back: nothing half-wri
 another worker took it. The retry sent the same Stripe idempotency key, so Stripe returned the same payment instead
 of charging the card twice. One charge, one payment, one ledger entry."
 
+## 5b. Email provider outage (optional, +1 min)
+
+**Do:** In the Chaos panel, **Start outage** with 2 min. In another tab, open **Monitor → Mailbox**. On the Billing
+page, run billing for a fresh month (for example 2027-04).
+
+**Show:** the **Outbox** fills with `invoice issued` emails in `retrying`: attempts go up, the last error reads
+`fake-email unavailable: chaos email outage (retry after 15s)`, and the next attempt is 15 s away. The SMS from
+earlier steps still arrive, because only email is down.
+
+**Say:** "The email provider is having an incident and answers 'try again in 15 seconds'. The invoices are already
+committed, and each email was queued in the same transaction. The worker honours Retry-After even though this demo runs
+time 10,000 times faster: we don't hammer a provider that asked us to wait."
+
+**Then:** after the 2 minutes (or **Clear** the flag), the outbox empties into **Delivered**, one email per family,
+none twice. Open one: amount, due date, school name. Download the same family's invoice PDF from its family page.
+
 ## 6. Close (2:40–3:00)
 
 **Show:** ledger health (**$0.00**, **0** imbalanced), the ⚡ rows in the timeline, the empty **Dead letters** panel.
@@ -118,3 +134,6 @@ balance, nothing was charged twice, and every chaos action is in the audit log w
 | "Realtime: connecting" forever | Supabase is not running, or Windows reserved its ports (see README, Windows notes). |
 | Billing shows "skipped 9" | That month is already billed: pick another month. |
 | Old red worker cards | Workers from earlier runs. Cards disappear an hour after a worker was last seen. |
+| PDF links never appear / downloads answer 503 | `SUPABASE_SERVICE_ROLE_KEY` (and `SUPABASE_URL`) missing for the worker or the web app. |
+| Emails stay in the outbox after the outage | The flag is still on (check the Chaos panel), or the sends ran out of attempts: retry them from **Dead letters**. |
+| Mailbox empty after billing | No worker with notification providers is running, or the family has no billing email (SMS needs a guardian phone). |

@@ -12,12 +12,16 @@ const MAX_ROWS = 100;
 export function JobsPanel({ jobs, now }: { jobs: MonitorJob[]; now: number | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // "" = every type. After a billing run, PDF and email jobs outnumber everything else: filter to follow one kind.
+  const [typeFilter, setTypeFilter] = useState("");
+  const types = useMemo(() => [...new Set(jobs.map((j) => j.type))].sort(), [jobs]);
   const rows = useMemo(
     () =>
-      [...jobs]
+      jobs
+        .filter((j) => typeFilter === "" || j.type === typeFilter)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
         .slice(0, MAX_ROWS),
-    [jobs],
+    [jobs, typeFilter],
   );
 
   async function enqueueDemo(kind: "sleep" | "flaky") {
@@ -46,6 +50,24 @@ export function JobsPanel({ jobs, now }: { jobs: MonitorJob[]; now: number | nul
     <section className="flex flex-col gap-2" aria-label="Recent jobs">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-sm font-semibold text-slate-800">Recent jobs</h2>
+        <label className="flex items-center gap-1.5 text-xs text-slate-600">
+          Type
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-xs"
+            aria-label="Job type"
+          >
+            <option value="">all</option>
+            {(typeFilter && !types.includes(typeFilter) ? [...types, typeFilter] : types).map(
+              (t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
         <section aria-label="Demo jobs" className="flex flex-wrap items-center gap-2">
           <button
             type="button"

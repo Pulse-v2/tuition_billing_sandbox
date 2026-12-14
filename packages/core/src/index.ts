@@ -11,3 +11,5 @@ export * from "./invoice";
 export * from "./ledger";
 export * from "./backoff";
 export * from "./payments";
+export * from "./statement";
+export * from "./notifications";

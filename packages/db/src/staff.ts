@@ -58,6 +58,8 @@ export async function requireStaff(
 export interface ParentMembership {
   schoolId: string;
   schoolName: string;
+  /** The school's IANA time zone. */
+  timezone: string;
   familyId: string;
   familyName: string;
 }
@@ -65,9 +67,15 @@ export interface ParentMembership {
 /** The families the profile is a parent of (normally one). */
 export async function getParentMemberships(db: Db, profileId: string): Promise<ParentMembership[]> {
   const rows = await db<
-    { school_id: string; school_name: string; family_id: string; family_name: string }[]
+    {
+      school_id: string;
+      school_name: string;
+      timezone: string;
+      family_id: string;
+      family_name: string;
+    }[]
   >`
-    select m.school_id, s.name as school_name, f.id as family_id, f.name as family_name
+    select m.school_id, s.name as school_name, s.timezone, f.id as family_id, f.name as family_name
     from public.memberships m
     join public.schools s on s.id = m.school_id
     join public.families f on f.id = m.family_id
@@ -77,6 +85,7 @@ export async function getParentMemberships(db: Db, profileId: string): Promise<P
   return rows.map((r) => ({
     schoolId: r.school_id,
     schoolName: r.school_name,
+    timezone: r.timezone,
     familyId: r.family_id,
     familyName: r.family_name,
   }));

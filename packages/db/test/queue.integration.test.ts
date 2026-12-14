@@ -259,6 +259,43 @@ describe("job queue", () => {
     ).toEqual([]);
   });
 
+  it("minDelayMs (Retry-After) is a floor that the time scale does not shrink", async () => {
+    const type = uniqueType("retry-after");
+    await enqueue(db, { type, maxAttempts: 5, now: T0 });
+    const random = () => 1;
+    const timeScale = 0.0001; // backoff would be ~0 ms
+
+    const [first] = await claim(db, {
+      workerId: "w",
+      types: [type],
+      batchSize: 1,
+      leaseMs: 30_000,
+      now: T0,
+    });
+    const floored = await fail(db, first!, new Error("503"), {
+      now: T0,
+      random,
+      timeScale,
+      minDelayMs: 15_000,
+    });
+    expect(floored).toMatchObject({ outcome: "retry", delayMs: 15_000, runAt: at(15_000) });
+
+    // When the backoff is already longer, the backoff wins.
+    const [second] = await claim(db, {
+      workerId: "w",
+      types: [type],
+      batchSize: 1,
+      leaseMs: 30_000,
+      now: at(15_000),
+    });
+    const backoff = await fail(db, second!, new Error("503"), {
+      now: at(15_000),
+      random,
+      minDelayMs: 10,
+    });
+    expect(backoff).toMatchObject({ outcome: "retry", delayMs: backoffMs(2, { random }) });
+  });
+
   it("failPermanently marks the job failed without retry", async () => {
     const type = uniqueType("permanent");
     const { jobId } = await enqueue(db, { type, now: T0 });

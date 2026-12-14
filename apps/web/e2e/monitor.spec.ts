@@ -46,6 +46,9 @@ test("Monitor shows demo jobs moving from queued to succeeded live", async ({ pa
     "Enqueued 50 demo.sleep jobs",
   );
 
+  // Other specs bill the whole school in parallel (charges, PDFs, emails): follow only the demo jobs, so ours stay
+  // within the panel's newest-100 rows.
+  await page.getByLabel("Job type").selectOption("demo.sleep");
   // The last job waits behind the others (4 at a time, 0.3–3 s each): it arrives over Realtime as queued…
   const row = page.locator(`[data-testid="job-row"][data-job-id="${jobIds.at(-1)}"]`);
   await expect(row).toBeVisible({ timeout: 10_000 });

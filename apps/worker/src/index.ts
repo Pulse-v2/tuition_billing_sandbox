@@ -4,7 +4,9 @@ import { createDb } from "@tbs/db";
 import pino from "pino";
 import { loadConfig } from "./config";
 import { createFakeStripe, createStripe, type Stripe } from "@tbs/payments";
+import { createStorageClient, DOCUMENTS_BUCKET } from "@tbs/documents";
 import { createHandlers } from "./handlers";
+import { fakeEmailProvider, fakeSmsProvider, resendEmailProvider } from "./notifications/providers";
 import { scheduleBilling } from "./scheduler";
 import { createWorker } from "./worker";
 
@@ -33,10 +35,24 @@ if (config.stripeMode === "stripe" && config.stripeSecretKey) {
   );
 }
 if (config.chaosEnabled) log.warn("CHAOS_ENABLED: this worker obeys the Monitor's chaos flags");
+const storage = config.storage
+  ? createStorageClient({ ...config.storage, bucket: DOCUMENTS_BUCKET })
+  : null;
+if (!storage) {
+  log.warn(
+    "No SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY: document jobs stay queued until a worker with Storage runs",
+  );
+}
+const email =
+  config.emailProvider === "resend" && config.resendApiKey && config.emailFrom
+    ? resendEmailProvider({ apiKey: config.resendApiKey, from: config.emailFrom })
+    : fakeEmailProvider(db, { chaosEnabled: config.chaosEnabled });
 const handlers = createHandlers({
   stripe,
   stripeMode: config.stripeMode ?? "stripe",
   chaosEnabled: config.chaosEnabled,
+  storage,
+  providers: { email, sms: fakeSmsProvider(db) },
 });
 
 const worker = createWorker({
@@ -96,6 +112,8 @@ log.info(
     time_scale: config.timeScale,
     stripe: config.stripeMode ?? "off",
     chaos: config.chaosEnabled,
+    storage: storage !== null,
+    email: email.name,
     types: Object.keys(handlers),
   },
   "worker started",

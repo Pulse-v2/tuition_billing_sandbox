@@ -13,6 +13,7 @@ import {
   invoiceChargeKey,
   JOB_TYPES,
   postEntry,
+  queueNotification,
   setActor,
   toCents,
   withTransaction,
@@ -143,9 +144,9 @@ async function applyEvent(
   const attemptNo = Number(pi.metadata.attempt_no);
 
   const [invoice] = await tx<
-    { id: string; school_id: string; family_id: string; status: InvoiceStatus }[]
+    { id: string; school_id: string; family_id: string; status: InvoiceStatus; period: string }[]
   >`
-    select id, school_id, family_id, status from public.invoices where id = ${pi.metadata.invoice_id} for update
+    select id, school_id, family_id, status, period from public.invoices where id = ${pi.metadata.invoice_id} for update
   `;
   if (!invoice) throw new Ignore(`invoice ${pi.metadata.invoice_id} not found`);
 
@@ -183,7 +184,13 @@ async function applyEvent(
 }
 
 interface Applied {
-  invoice: { id: string; school_id: string; family_id: string; status: InvoiceStatus };
+  invoice: {
+    id: string;
+    school_id: string;
+    family_id: string;
+    status: InvoiceStatus;
+    period: string;
+  };
   payment: { id: string; status: PaymentStatus; amount_cents: string };
   pi: z.infer<typeof paymentIntentSchema>;
   eventType: string;
@@ -224,6 +231,23 @@ async function applySucceeded(tx: Tx, a: Applied): Promise<ProcessEventResult> {
     await tx`update public.invoices set status = ${invoiceStep.next}, updated_at = ${a.now} where id = ${a.invoice.id}`;
     invoiceStatus = invoiceStep.next;
     actions.push(`invoice_${invoiceStep.next}`);
+  }
+
+  if (step.changed) {
+    // Outbox: the receipt commits with the payment. Keyed by payment, so a replayed event sends nothing new.
+    const { queued } = await queueNotification(tx, {
+      familyId: a.invoice.family_id,
+      invoiceId: a.invoice.id,
+      template: "payment_succeeded",
+      channels: ["email"],
+      data: {
+        amountCents: toCents(a.payment.amount_cents, "payment amount"),
+        period: a.invoice.period,
+      },
+      eventKey: a.payment.id,
+      now: a.now,
+    });
+    if (queued.length > 0) actions.push("notify_payment_succeeded");
   }
 
   return {
@@ -267,6 +291,20 @@ async function applyFailed(
         now: a.now,
       });
       actions.push(`retry_${a.attemptNo + 1}_in_${delay}ms`);
+      const { queued } = await queueNotification(tx, {
+        familyId: a.invoice.family_id,
+        invoiceId: a.invoice.id,
+        template: "payment_failed",
+        channels: ["email", "sms"],
+        data: {
+          amountCents: toCents(a.payment.amount_cents, "payment amount"),
+          period: a.invoice.period,
+          retryAt: new Date(a.now.getTime() + delay),
+        },
+        eventKey: `${a.invoice.id}:${a.attemptNo}`,
+        now: a.now,
+      });
+      if (queued.length > 0) actions.push("notify_payment_failed");
     } else {
       const invoiceStep = invoiceTransition(a.invoice.status, "charges_exhausted");
       if (!invoiceStep.ignored && invoiceStep.changed) {

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireStaffPage } from "@/lib/auth";
 import { serverEnv } from "@/lib/env";
 import { StaffHeader } from "../staff-header";
@@ -29,12 +30,22 @@ export default async function MonitorPage() {
     <>
       <StaffHeader schoolName={staff.schoolName} role={staff.role} active="monitor" wide />
       <main className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-8">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Monitor</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {staff.schoolName}, live: jobs, Stripe webhooks and the ledger as they happen.
-            {showChaos ? " Use the Chaos panel to break things and watch the system recover." : ""}
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Monitor</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              {staff.schoolName}, live: jobs, Stripe webhooks and the ledger as they happen.
+              {showChaos
+                ? " Use the Chaos panel to break things and watch the system recover."
+                : ""}
+            </p>
+          </div>
+          <Link
+            href="/monitor/mailbox"
+            className="text-sm font-medium text-blue-700 hover:underline"
+          >
+            Mailbox →
+          </Link>
         </div>
         <MonitorView schoolId={staff.schoolId} initial={state} showChaos={showChaos} />
       </main>

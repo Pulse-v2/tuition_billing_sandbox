@@ -1,7 +1,8 @@
-import { formatUsd } from "@tbs/core";
-import { getParentMemberships, getPortalView } from "@tbs/db";
+import { currentPeriod, formatUsd } from "@tbs/core";
+import { getParentMemberships, getPortalView, listFamilyDocuments } from "@tbs/db";
 import { redirect } from "next/navigation";
 import { AccessDenied } from "@/components/access-denied";
+import { DocumentsPanel } from "@/components/documents-panel";
 import { InvoiceStatus, PaymentStatus } from "@/components/status";
 import { getUserId } from "@/lib/auth";
 import { cardMode } from "@/lib/cards";
@@ -33,7 +34,10 @@ export default async function PortalPage() {
       />
     );
   }
-  const view = await getPortalView(db(), membership.familyId);
+  const [view, documents] = await Promise.all([
+    getPortalView(db(), membership.familyId),
+    listFamilyDocuments(db(), membership.familyId),
+  ]);
   const mode = cardMode();
   const anyProcessing = view.openInvoices.some((i) => i.chargeState === "processing");
 
@@ -148,6 +152,13 @@ export default async function PortalPage() {
             </ul>
           </Panel>
         </div>
+
+        <DocumentsPanel
+          documents={documents.documents}
+          pendingPeriods={documents.pendingStatementPeriods}
+          generateUrl="/api/portal/statements"
+          currentPeriod={currentPeriod(new Date(), membership.timezone)}
+        />
 
         <Panel title="Payment history">
           <table className="w-full text-left text-sm">

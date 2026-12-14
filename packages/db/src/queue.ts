@@ -244,6 +244,11 @@ export interface FailInput {
   timeScale?: number;
   random?: () => number;
   backoff?: Pick<BackoffOptions, "baseMs" | "capMs">;
+  /**
+   * Floor for the retry delay, in real milliseconds (a provider's Retry-After). Not multiplied by `timeScale`: the
+   * provider will not be back sooner because the demo runs fast.
+   */
+  minDelayMs?: number;
 }
 
 export type FailOutcome =
@@ -275,11 +280,14 @@ export async function fail(
     return rows.length === 1 ? { outcome: "dead" } : { outcome: "lost_lease" };
   }
 
-  const delayMs = backoffMs(job.attempts, {
-    ...input.backoff,
-    timeScale: input.timeScale ?? 1,
-    random: input.random ?? Math.random,
-  });
+  const delayMs = Math.max(
+    backoffMs(job.attempts, {
+      ...input.backoff,
+      timeScale: input.timeScale ?? 1,
+      random: input.random ?? Math.random,
+    }),
+    input.minDelayMs ?? 0,
+  );
   const runAt = new Date(input.now.getTime() + delayMs);
   const rows = await db`
     update public.jobs

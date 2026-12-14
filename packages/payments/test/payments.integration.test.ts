@@ -88,6 +88,13 @@ describe("Stripe payments", () => {
     return row?.status;
   }
 
+  async function notificationsOf(invoiceId: string) {
+    return db<{ template: string; channel: string; idempotency_key: string }[]>`
+      select template, channel, idempotency_key from public.notifications where invoice_id = ${invoiceId}
+      order by created_at, idempotency_key
+    `;
+  }
+
   async function jobsByKey(prefix: string) {
     return db<{ idempotency_key: string; run_at: Date; payload: unknown }[]>`
       select idempotency_key, run_at, payload from public.jobs where idempotency_key like ${prefix + "%"}
@@ -179,6 +186,12 @@ describe("Stripe payments", () => {
       await db`select id from public.journal_entries where idempotency_key = ${`pi:${pi.id}:succeeded`}`;
     expect(entries).toHaveLength(1);
     expect(await familyBalance(db, invoice!.familyId)).toBe(0); // invoice total − payment
+
+    // Outbox: one "invoice issued" from billing, one receipt however often the event arrives or is processed.
+    expect((await notificationsOf(invoice!.id)).map((n) => `${n.template}/${n.channel}`)).toEqual([
+      "invoice_issued/email",
+      "payment_succeeded/email",
+    ]);
   });
 
   it("a late payment_failed after succeeded leaves the invoice paid and schedules no retry", async () => {
@@ -261,6 +274,13 @@ describe("Stripe payments", () => {
       [1, 2, 3, 4].map((n) => invoiceChargeKey(invoice!.id, n)),
     );
     expect(await jobsByKey(`notify.past_due:${invoice!.id}`)).toHaveLength(1);
+    // One "payment failed" email per attempt that has a retry left (fixture families have no SMS phone).
+    const failed = (await notificationsOf(invoice!.id)).filter(
+      (n) => n.template === "payment_failed",
+    );
+    expect(failed.map((n) => n.idempotency_key)).toEqual(
+      [1, 2, 3].map((n) => `notify:payment_failed:${invoice!.id}:${n}:email`),
+    );
     const payments = await db<{ attempt_no: number; status: string; failure_code: string }[]>`
       select attempt_no, status, failure_code from public.payments where invoice_id = ${invoice!.id} order by attempt_no
     `;

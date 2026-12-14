@@ -13,8 +13,14 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: isCI,
+  // Locally Playwright would default to half the cores (8 on a 16-core machine): with one `next dev` compiling pages
+  // on demand and a 5-connection DB pool, that many parallel sessions time out at sign-in. CI runners use 2.
+  workers: isCI ? undefined : 4,
   retries: isCI ? 2 : 0,
   reporter: isCI ? [["list"], ["html", { open: "never" }]] : "list",
+  // `next dev` compiles each page on its first visit while the worker renders PDFs and sends emails for the
+  // parallel billing runs: 10 s instead of the default 5 s for page-level assertions.
+  expect: { timeout: 10_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "on-first-retry",

@@ -33,6 +33,14 @@ const envSchema = z.object({
   FAKE_STRIPE_WEBHOOK_URL: z.url().default("http://localhost:3000/api/webhooks/stripe"),
   // Obey chaos flags set from the Monitor's Chaos panel. Never enable in production.
   CHAOS_ENABLED: bool("false"),
+  // Supabase Storage for invoice/statement PDFs (service role: server only). Unset = no document jobs here.
+  SUPABASE_URL: z.string().trim().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().trim().optional(),
+  // fake = the demo mailbox (/monitor/mailbox); resend = real email (needs RESEND_API_KEY and EMAIL_FROM). SMS is
+  // always the fake.
+  EMAIL_PROVIDER: z.enum(["fake", "resend", ""]).default("fake"),
+  RESEND_API_KEY: z.string().trim().optional(),
+  EMAIL_FROM: z.string().trim().optional(),
   LOG_LEVEL: z.string().default("info"),
 });
 
@@ -57,6 +65,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
       "invalid worker environment: STRIPE_FAKE=true needs STRIPE_WEBHOOK_SECRET to sign its webhooks",
     );
   }
+  const emailProvider = c.EMAIL_PROVIDER === "resend" ? "resend" : "fake";
+  if (emailProvider === "resend" && (!c.RESEND_API_KEY || !c.EMAIL_FROM)) {
+    throw new Error(
+      "invalid worker environment: EMAIL_PROVIDER=resend needs RESEND_API_KEY and EMAIL_FROM",
+    );
+  }
+  const storage =
+    c.SUPABASE_URL && c.SUPABASE_SERVICE_ROLE_KEY
+      ? { url: c.SUPABASE_URL, serviceRoleKey: c.SUPABASE_SERVICE_ROLE_KEY }
+      : null;
   return {
     databaseUrl: c.DATABASE_URL,
     workerId: c.WORKER_ID ?? `${hostname()}-${process.pid}`,
@@ -73,6 +91,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     stripeWebhookSecret: c.STRIPE_WEBHOOK_SECRET || null,
     fakeStripeWebhookUrl: c.FAKE_STRIPE_WEBHOOK_URL,
     chaosEnabled: c.CHAOS_ENABLED,
+    storage,
+    emailProvider: emailProvider as "fake" | "resend",
+    resendApiKey: c.RESEND_API_KEY || null,
+    emailFrom: c.EMAIL_FROM || null,
     logLevel: c.LOG_LEVEL,
   };
 }

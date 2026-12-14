@@ -10,7 +10,7 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
   // Workspace packages export TypeScript source.
-  transpilePackages: ["@tbs/core", "@tbs/db", "@tbs/payments"],
+  transpilePackages: ["@tbs/core", "@tbs/db", "@tbs/payments", "@tbs/documents"],
   // postgres.js is a Node library; keep it out of the bundler.
   serverExternalPackages: ["postgres"],
 };

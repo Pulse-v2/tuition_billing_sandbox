@@ -14,6 +14,9 @@ export const JOB_TYPES = {
   notifyPastDue: "notify.past_due",
   notifyReminder: "notify.reminder",
   chaosSetCard: "chaos.set_card",
+  documentInvoicePdf: "document.invoice_pdf",
+  documentStatementPdf: "document.statement_pdf",
+  notifySend: "notify.send",
 } as const;
 
 export const billingRunPayload = z.object({
@@ -92,3 +95,56 @@ export const TEST_CARDS = {
   /** Attaches fine; every charge is declined. */
   decline: "pm_card_chargeCustomerFail",
 } as const;
+
+/**
+ * Claim priority for bulk follow-up work (invoice PDFs, notification sends): lower numbers are claimed first and the
+ * default is 100, so after a billing run charges, webhooks and on-demand statements are not stuck behind hundreds of
+ * renders and emails.
+ */
+export const BACKGROUND_PRIORITY = 200;
+
+/** Render and store an invoice's PDF (enqueued with the invoice in the billing transaction). */
+export const documentInvoicePdfPayload = z.object({
+  invoiceId: z.guid(),
+});
+export type DocumentInvoicePdfPayload = z.infer<typeof documentInvoicePdfPayload>;
+
+export function documentInvoicePdfKey(invoiceId: string): string {
+  return `document.invoice_pdf:${invoiceId}`;
+}
+
+/** Render and store a family's statement for a month. `requestedBy`: staff member or parent who asked. */
+export const documentStatementPdfPayload = z.object({
+  familyId: z.guid(),
+  period: z.string().refine(isPeriod, "period must be YYYY-MM"),
+  requestedBy: z.guid().nullable(),
+});
+export type DocumentStatementPdfPayload = z.infer<typeof documentStatementPdfPayload>;
+
+/**
+ * One job per family, period and amount of ledger activity: asking again with nothing new reuses the job (and its
+ * PDF); a new payment or adjustment in the period makes a new job, which writes the next version.
+ */
+export function documentStatementPdfKey(
+  familyId: string,
+  period: string,
+  ledgerLineCount: number,
+): string {
+  return `document.statement_pdf:${familyId}:${period}:n${ledgerLineCount}`;
+}
+
+/** Deliver one queued notification (email or SMS) through its provider. */
+export const notifySendPayload = z.object({
+  notificationId: z.guid(),
+});
+export type NotifySendPayload = z.infer<typeof notifySendPayload>;
+
+export function notifySendKey(notificationId: string): string {
+  return `notify.send:${notificationId}`;
+}
+
+/**
+ * A provider outage can last minutes; Retry-After (15 s for the fake) × 30 attempts ≈ 7.5 min before the job goes to
+ * the dead-letter list, where staff can retry it from the Monitor.
+ */
+export const NOTIFY_SEND_MAX_ATTEMPTS = 30;

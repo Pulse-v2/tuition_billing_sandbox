@@ -246,7 +246,7 @@ Sign in and you land on the right place for your role: staff on **Families**, pa
 - `/families`: search by family name, billing email or student name, filter by status, balance > 0 or past due, sort
   by name, balance or date added. Pages use keyset (cursor) pagination on (sort key, id), so pages never overlap or
   skip rows, even when many families share a balance. Select families and **Send reminder** to queue one
-  `notify.reminder` job per family per day (email arrives in Phase 7).
+  `notify.reminder` job per family per day; it emails families that owe money.
 - `/families/{id}`: guardians, students and enrollments, discounts, invoices with their lines, payments, the
   **ledger statement** with a running balance, and the audit history.
   - Actions: manual adjustment (credit, write-off or extra charge, reason required), apply or remove a discount, and
@@ -264,6 +264,54 @@ Sign in and you land on the right place for your role: staff on **Families**, pa
 
 Every action goes through a route handler with zod validation and a role and scope check, writes its audit row, and
 shows up on `/monitor` as jobs, webhooks and ledger entries. The API table is in [docs/roles.md](docs/roles.md).
+
+## PDF documents and notifications
+
+**Documents.** Billing enqueues a `document.invoice_pdf` job per invoice, in the same transaction as the invoice. The
+worker renders the PDF with `pdf-lib`, uploads it to the private Supabase Storage bucket `documents` and records it in
+`documents`. **Generate statement** (family page and portal) enqueues `document.statement_pdf` for a month. The
+statement math (opening balance, movements, totals per kind, closing balance) is `buildStatement` in `packages/core`.
+The job key includes how many ledger lines the month has, so asking again with nothing new reuses the same job. New
+activity writes the next version (`…/statements/2026-09-v2.pdf`), and older versions stay in Storage.
+
+```
+documents/{school_id}/{family_id}/invoices/{period}-{invoice_id}.pdf
+documents/{school_id}/{family_id}/statements/{period}-v{n}.pdf
+```
+
+The bucket has no Storage policies, so browsers cannot read it. Download links point at
+`GET /api/documents/{id}/download`. That route checks that the caller is staff of the document's school or a parent of
+its family (anyone else gets 404), then redirects to a signed URL that expires after 60 seconds.
+
+**Notifications.** Each money event queues its messages in the same transaction (transactional outbox):
+
+| Event | Template | Channels |
+|---|---|---|
+| Billing run | `invoice_issued` | email |
+| Payment succeeded | `payment_succeeded` | email |
+| Payment failed, retry left | `payment_failed` (with the retry time in the school's time zone) | email + SMS |
+| All retries failed | `past_due` (from the `notify.past_due` job) | email + SMS |
+| Staff "Send reminder" | `balance_reminder` (only if the family owes money) | email |
+
+`queueNotification` stores the rendered message in `notifications` under a unique key
+(`notify:{template}:{event}:{channel}`) and enqueues `notify.send` only when it inserted the row. A duplicate webhook or
+a billing re-run therefore sends nothing twice. Email goes to the family's billing email. SMS goes to the primary
+guardian's phone and is skipped if there is none. Templates live in `packages/core/src/notifications.ts`; an SMS must
+fit in 160 characters.
+
+**Providers.** By default the fake email and SMS providers "deliver" into the `mailbox` table, one row per
+notification, so a retried send never delivers twice. **Monitor → Mailbox** (`/monitor/mailbox`) lists what was
+delivered and an **Outbox** of messages still pending, retrying or failed, live over Realtime. `EMAIL_PROVIDER=resend`
+sends real email instead.
+
+**Email provider outage** (Chaos panel). While the outage is on, a worker with `CHAOS_ENABLED=true` gets a
+503-style `Retry-After: 15 s` from the fake email provider. The send is retried no sooner than that delay, even at a
+tiny `DEMO_TIME_SCALE`, because it is the provider's real-time instruction. A send gets 30 attempts (about 7.5 minutes);
+after that the job lands in Dead letters, where **Retry** sends it. When the outage ends, the outbox empties into the
+mailbox.
+
+Background work runs at a lower queue priority (`priority` 200 instead of 100). After a billing run, charges,
+webhooks and statements someone just asked for go first. The Monitor's job list has a **Type** filter.
 
 ## Seed data and test users
 

@@ -57,6 +57,14 @@ export {
   notifyReminderKey,
   chaosSetCardPayload,
   TEST_CARDS,
+  documentInvoicePdfPayload,
+  documentInvoicePdfKey,
+  documentStatementPdfPayload,
+  documentStatementPdfKey,
+  notifySendPayload,
+  notifySendKey,
+  NOTIFY_SEND_MAX_ATTEMPTS,
+  BACKGROUND_PRIORITY,
 } from "./jobs";
 export type {
   BillingRunPayload,
@@ -67,6 +75,9 @@ export type {
   NotifyPastDuePayload,
   NotifyReminderPayload,
   ChaosSetCardPayload,
+  DocumentInvoicePdfPayload,
+  DocumentStatementPdfPayload,
+  NotifySendPayload,
 } from "./jobs";
 export { listRecentWebhookEvents } from "./webhook-events";
 export type { WebhookEventStatus, WebhookEventSummary } from "./webhook-events";
@@ -175,3 +186,42 @@ export type {
 } from "./catalog";
 export { getPortalView } from "./portal";
 export type { PortalView } from "./portal";
+export {
+  getDocument,
+  getDocumentForUser,
+  listFamilyDocuments,
+  loadInvoicePdfSource,
+  saveInvoiceDocument,
+  loadStatementSource,
+  lockStatement,
+  saveStatementDocument,
+  requestStatement,
+} from "./documents";
+export type {
+  DocumentKind,
+  FamilyDocument,
+  FamilyDocuments,
+  InvoicePdfSource,
+  StatementSource,
+  StoredFile,
+  RequestStatementInput,
+} from "./documents";
+export {
+  queueNotification,
+  notificationKey,
+  invoiceNotificationData,
+  getNotification,
+  markNotificationSent,
+  markNotificationAttemptFailed,
+  deliverToMailbox,
+  listMailbox,
+  listOutbox,
+} from "./notifications";
+export type {
+  NotificationStatus,
+  QueueNotificationInput,
+  QueueNotificationResult,
+  NotificationToSend,
+  MailboxMessage,
+  OutboxItem,
+} from "./notifications";

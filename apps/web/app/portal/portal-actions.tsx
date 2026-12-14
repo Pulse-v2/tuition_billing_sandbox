@@ -1,19 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { secondaryButton } from "@/components/form-styles";
 import { useHydrated } from "@/components/use-hydrated";
 import { sendJson } from "@/components/send-json";
+import { useAutoRefresh } from "@/components/use-auto-refresh";
 
 /** While a payment is processing, re-render the page every 1.5 s so its outcome appears without a reload. */
 export function AutoRefresh({ active }: { active: boolean }) {
-  const router = useRouter();
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => router.refresh(), 1_500);
-    return () => clearInterval(timer);
-  }, [active, router]);
+  useAutoRefresh(active, 1_500);
   return null;
 }
 

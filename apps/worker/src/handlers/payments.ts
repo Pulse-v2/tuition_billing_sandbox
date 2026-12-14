@@ -3,8 +3,6 @@ import {
   consumeChaosFlag,
   getChaosFlag,
   invoiceChargePayload,
-  notifyPastDuePayload,
-  notifyReminderPayload,
   stripeEventProcessPayload,
   type JsonValue,
 } from "@tbs/db";
@@ -87,15 +85,3 @@ export function stripeEventProcessHandler(options: PaymentHandlerOptions = {}): 
     return result as unknown as JsonValue;
   });
 }
-
-/** notify.past_due — stub until Phase 7 (email/SMS through fake providers). */
-export const notifyPastDueHandler = defineHandler(notifyPastDuePayload, async (payload, ctx) => {
-  ctx.log.warn({ invoice_id: payload.invoiceId }, "invoice past due (notification stub)");
-  return { notified: false, stub: true };
-});
-
-/** notify.reminder — staff "send reminder" bulk action. Stub until Phase 7 (email through the fake provider). */
-export const notifyReminderHandler = defineHandler(notifyReminderPayload, async (payload, ctx) => {
-  ctx.log.info({ family_id: payload.familyId }, "balance reminder (notification stub)");
-  return { notified: false, stub: true };
-});

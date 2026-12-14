@@ -38,6 +38,12 @@ Postgres row level security (`supabase/migrations/0004_rls.sql`) and, from Phase
 | jobs | own school (system jobs with no school: nobody) | own school | — |
 | worker_heartbeats | all workers | all workers | — |
 | chaos_flags, ops_actions | own school | own school | — |
+| documents (invoice PDFs, statements) | own school | own school | own family |
+| notifications, mailbox | own school | own school | — |
+
+The `documents` Storage bucket is private and has no `storage.objects` policies: no browser role can list or read it.
+Downloads go through `GET /api/documents/{id}/download` (below), which signs a 60-second URL with the service role key
+after its own check.
 
 ## Write access
 
@@ -100,6 +106,17 @@ trigger records who did what.
 | POST | `/api/portal/invoices/{id}/pay` | parent | — own family's open / past-due invoice, else 403 |
 | POST | `/api/portal/card/setup-intent` | parent | — real Stripe mode only |
 | POST | `/api/portal/card` | parent | `{ setupIntentId }` (real Stripe) or `{ cardNumber }` (fake mode, test numbers only) |
+
+## Documents APIs (Phase 7)
+
+| Method | Path | Who | Body / result |
+|---|---|---|---|
+| GET | `/api/documents/{id}/download` | staff of the document's school, parent of its family | 302 to a 60 s signed Storage URL; anyone else 404, signed out 401 |
+| POST | `/api/families/{id}/statements` | admin, accountant (family of own school, else 404) | `{ period: "YYYY-MM" }`, not a future month → 202 `{ jobId, created }` |
+| POST | `/api/portal/statements` | parent (own family) | `{ period }` as above → 202 `{ jobId, created }` |
+
+`notifications`, `mailbox` and `documents` are written only by the worker and these routes (server role); the browser
+has `select` only.
 
 ## Helper functions (`private` schema, not exposed through the Data API)
 

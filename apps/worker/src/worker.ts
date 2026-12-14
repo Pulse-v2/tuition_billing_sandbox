@@ -1,4 +1,4 @@
-import { DeferJobError, PermanentJobError } from "@tbs/core";
+import { DeferJobError, PermanentJobError, RetryLaterError } from "@tbs/core";
 import {
   claim,
   complete,
@@ -205,7 +205,14 @@ export function createWorker(options: WorkerOptions): Worker {
           "job failed permanently",
         );
       } else {
-        const result = await fail(db, job, outcome.error, { now, timeScale, random });
+        const minDelayMs =
+          outcome.error instanceof RetryLaterError ? outcome.error.retryAfterMs : undefined;
+        const result = await fail(db, job, outcome.error, {
+          now,
+          timeScale,
+          random,
+          ...(minDelayMs === undefined ? {} : { minDelayMs }),
+        });
         if (result.outcome === "retry") {
           stats.retried += 1;
           jobLog.warn(

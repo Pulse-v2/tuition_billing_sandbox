@@ -72,3 +72,21 @@ export class DeferJobError extends Error {
     this.runAt = runAt;
   }
 }
+
+/**
+ * Thrown by a job handler when a downstream service asked us to come back later (HTTP 503 + Retry-After). The
+ * attempt counts as failed, but the next try is not earlier than `retryAfterMs` from now, whatever the backoff says.
+ * Retry-After is the provider's wall-clock instruction, so it is not multiplied by DEMO_TIME_SCALE.
+ */
+export class RetryLaterError extends Error {
+  readonly retryAfterMs: number;
+
+  constructor(retryAfterMs: number, message: string) {
+    super(message);
+    this.name = "RetryLaterError";
+    if (!Number.isSafeInteger(retryAfterMs) || retryAfterMs < 0) {
+      throw new RangeError(`retryAfterMs must be a non-negative integer, got ${retryAfterMs}`);
+    }
+    this.retryAfterMs = retryAfterMs;
+  }
+}

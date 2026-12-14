@@ -5,7 +5,6 @@ import {
   clearChaosFlag,
   consumeChaosFlag,
   getChaosFlag,
-  invoiceChargeKey,
   loadMonitorStats,
   postEntry,
   recordOpsAction,
@@ -76,10 +75,9 @@ describe("Monitor aggregates, chaos flags and ops actions", () => {
       period: nextPeriod(),
       actorId: null,
     });
-    // Billing queued one charge per invoice; take them out so the counts below are exactly what this test made.
-    for (const invoiceId of summary.invoiceIds) {
-      await db`delete from public.jobs where idempotency_key = ${invoiceChargeKey(invoiceId, 1)}`;
-    }
+    // Billing queued a charge, a PDF and an email per invoice; take them out so the counts below are exactly what
+    // this test made.
+    await db`delete from public.jobs where school_id = ${schoolId}`;
 
     // A card payment of 500.00 from family 1, today.
     await withTransaction(db, (tx) =>

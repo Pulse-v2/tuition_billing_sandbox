@@ -197,6 +197,86 @@ export type Database = {
           },
         ];
       };
+      documents: {
+        Row: {
+          byte_size: number;
+          created_at: string;
+          family_id: string;
+          generated_at: string;
+          id: string;
+          invoice_id: string | null;
+          kind: string;
+          ledger_line_count: number | null;
+          period: string;
+          school_id: string;
+          sha256: string;
+          storage_path: string;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          byte_size: number;
+          created_at?: string;
+          family_id: string;
+          generated_at: string;
+          id?: string;
+          invoice_id?: string | null;
+          kind: string;
+          ledger_line_count?: number | null;
+          period: string;
+          school_id: string;
+          sha256: string;
+          storage_path: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          byte_size?: number;
+          created_at?: string;
+          family_id?: string;
+          generated_at?: string;
+          id?: string;
+          invoice_id?: string | null;
+          kind?: string;
+          ledger_line_count?: number | null;
+          period?: string;
+          school_id?: string;
+          sha256?: string;
+          storage_path?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "documents_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "families";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "documents_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_balances";
+            referencedColumns: ["family_id", "school_id"];
+          },
+          {
+            foreignKeyName: "documents_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "documents_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: true;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       enrollments: {
         Row: {
           created_at: string;
@@ -786,6 +866,57 @@ export type Database = {
           },
         ];
       };
+      mailbox: {
+        Row: {
+          body: string;
+          channel: string;
+          created_at: string;
+          id: string;
+          notification_id: string;
+          provider_message_id: string;
+          school_id: string;
+          subject: string | null;
+          to_address: string;
+        };
+        Insert: {
+          body: string;
+          channel: string;
+          created_at?: string;
+          id?: string;
+          notification_id: string;
+          provider_message_id: string;
+          school_id: string;
+          subject?: string | null;
+          to_address: string;
+        };
+        Update: {
+          body?: string;
+          channel?: string;
+          created_at?: string;
+          id?: string;
+          notification_id?: string;
+          provider_message_id?: string;
+          school_id?: string;
+          subject?: string | null;
+          to_address?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mailbox_notification_id_fkey";
+            columns: ["notification_id"];
+            isOneToOne: true;
+            referencedRelation: "notifications";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "mailbox_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       memberships: {
         Row: {
           created_at: string;
@@ -848,6 +979,98 @@ export type Database = {
             columns: ["school_id"];
             isOneToOne: false;
             referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          attempts: number;
+          body: string;
+          channel: string;
+          created_at: string;
+          family_id: string;
+          id: string;
+          idempotency_key: string;
+          invoice_id: string | null;
+          last_error: string | null;
+          provider: string | null;
+          provider_message_id: string | null;
+          school_id: string;
+          sent_at: string | null;
+          status: string;
+          subject: string | null;
+          template: string;
+          to_address: string;
+          updated_at: string;
+        };
+        Insert: {
+          attempts?: number;
+          body: string;
+          channel: string;
+          created_at?: string;
+          family_id: string;
+          id?: string;
+          idempotency_key: string;
+          invoice_id?: string | null;
+          last_error?: string | null;
+          provider?: string | null;
+          provider_message_id?: string | null;
+          school_id: string;
+          sent_at?: string | null;
+          status?: string;
+          subject?: string | null;
+          template: string;
+          to_address: string;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          body?: string;
+          channel?: string;
+          created_at?: string;
+          family_id?: string;
+          id?: string;
+          idempotency_key?: string;
+          invoice_id?: string | null;
+          last_error?: string | null;
+          provider?: string | null;
+          provider_message_id?: string | null;
+          school_id?: string;
+          sent_at?: string | null;
+          status?: string;
+          subject?: string | null;
+          template?: string;
+          to_address?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "families";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "notifications_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_balances";
+            referencedColumns: ["family_id", "school_id"];
+          },
+          {
+            foreignKeyName: "notifications_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
+            foreignKeyName: "notifications_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
             referencedColumns: ["id"];
           },
         ];

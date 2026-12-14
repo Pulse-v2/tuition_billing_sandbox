@@ -271,7 +271,7 @@ export function ChaosPanel({
                 void send(
                   { action: "email_outage", minutes: Math.round(minutes) },
                   () =>
-                    `Email outage for ${Math.round(minutes)} min (takes effect with Phase 7 emails)`,
+                    `Email outage for ${Math.round(minutes)} min: emails retry until it ends (see Mailbox)`,
                 )
               }
             >
