@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { currentPeriod, dueDateForPeriod, isPeriod, parsePeriod, periodBounds } from "./period";
+import {
+  currentPeriod,
+  dueDateForPeriod,
+  isPeriod,
+  localDayOfMonth,
+  parsePeriod,
+  periodBounds,
+} from "./period";
 
 describe("period", () => {
   it("parses YYYY-MM and rejects anything else", () => {
@@ -23,6 +30,12 @@ describe("period", () => {
     expect(currentPeriod(now, "America/New_York")).toBe("2026-09");
     expect(currentPeriod(now, "America/Los_Angeles")).toBe("2026-09");
     expect(currentPeriod(now, "Europe/Kyiv")).toBe("2026-10");
+  });
+
+  it("resolves the local day of the month", () => {
+    const now = new Date("2026-10-01T03:00:00Z");
+    expect(localDayOfMonth(now, "America/New_York")).toBe(30);
+    expect(localDayOfMonth(now, "Europe/Kyiv")).toBe(1);
   });
 
   it("sets the due date to the 15th", () => {

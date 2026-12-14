@@ -32,6 +32,8 @@ Postgres row level security (`supabase/migrations/0004_rls.sql`) and, from Phase
 | ledger_accounts, journal_lines | own school | own school | own family's AR account and its lines |
 | journal_entries, ledger_health (view) | own school | own school | — |
 | adjustments | own school | own school | — |
+| jobs | own school (system jobs with no school: nobody) | own school | — |
+| worker_heartbeats | all workers | all workers | — |
 
 ## Write access
 
@@ -50,6 +52,8 @@ Postgres row level security (`supabase/migrations/0004_rls.sql`) and, from Phase
 | audit_log | — (written only by trigger) | — | — |
 | invoices (billing run), adjustments | via API | via API | — |
 | ledger tables | — (posted by server code only) | — | — |
+| jobs | enqueue via API (billing run, demo jobs) | enqueue via API (billing run, demo jobs) | — |
+| worker_heartbeats | — (written by the worker only) | — | — |
 
 Notes:
 
@@ -74,6 +78,7 @@ Notes:
 | `private.auth_family_ids()` | family ids the caller belongs to as a parent |
 | `private.auth_school_ids()` | school ids the caller is a member of |
 | `private.is_staff_of_member(profile_id)` | caller is staff in a school where that profile is a member |
+| `private.is_any_staff()` | caller is admin or accountant in at least one school |
 
 ## Audited tables
 

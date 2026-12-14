@@ -44,3 +44,12 @@ export function dueDateForPeriod(period: Period): string {
   parsePeriod(period);
   return `${period}-${String(DUE_DAY_OF_MONTH).padStart(2, "0")}`;
 }
+
+/** Day of the month (1–31) of `now` in the given IANA time zone. */
+export function localDayOfMonth(now: Date, timeZone: string): number {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone, day: "numeric" })
+    .formatToParts(now)
+    .find((p) => p.type === "day")?.value;
+  if (!day) throw new Error(`could not resolve day for ${now.toISOString()} in ${timeZone}`);
+  return Number(day);
+}

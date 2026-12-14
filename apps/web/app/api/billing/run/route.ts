@@ -1,9 +1,9 @@
-import { isPeriod, UnauthorizedError, ValidationError } from "@tbs/core";
-import { requireStaff, runBillingForPeriod } from "@tbs/db";
+import { isPeriod, UnauthorizedError } from "@tbs/core";
+import { enqueue, JOB_TYPES, requireStaff, withTransaction } from "@tbs/db";
 import { z } from "zod";
 import { getUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { errorResponse } from "@/lib/http";
+import { errorResponse, parseJsonBody } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -13,33 +13,27 @@ const bodySchema = z.object({
 });
 
 /**
- * POST /api/billing/run — create this period's invoices for the caller's school.
- * Auth: signed-in admin or accountant of that school (RLS has no write policies here; this check is the gate).
+ * POST /api/billing/run — queue a billing run for the caller's school. Responds 202 { jobId }; the worker creates
+ * the invoices and stores the summary as the job result (poll GET /api/jobs/{jobId}).
+ * Auth: signed-in admin or accountant of that school (RLS has no write policies on jobs; this check is the gate).
  */
 export async function POST(request: Request): Promise<Response> {
   try {
-    // JSON only: a cross-site HTML form cannot send application/json without a CORS preflight.
-    if (!request.headers.get("content-type")?.includes("application/json")) {
-      throw new ValidationError("Content-Type must be application/json");
-    }
-
     const userId = await getUserId();
     if (!userId) throw new UnauthorizedError();
+    const body = await parseJsonBody(request, bodySchema);
 
-    const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) {
-      throw new ValidationError(
-        parsed.error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "),
-      );
-    }
-
-    const staff = await requireStaff(db(), userId, parsed.data.schoolId);
-    const summary = await runBillingForPeriod(db(), {
-      schoolId: staff.schoolId,
-      period: parsed.data.period,
-      actorId: userId,
-    });
-    return Response.json(summary);
+    const staff = await requireStaff(db(), userId, body.schoolId);
+    // No idempotency key: billing itself is idempotent, so a repeated click only re-checks the families.
+    const { jobId } = await withTransaction(db(), (tx) =>
+      enqueue(tx, {
+        type: JOB_TYPES.billingRun,
+        schoolId: staff.schoolId,
+        payload: { schoolId: staff.schoolId, period: body.period, actorId: userId },
+        priority: 10,
+      }),
+    );
+    return Response.json({ jobId }, { status: 202 });
   } catch (error) {
     return errorResponse(error);
   }

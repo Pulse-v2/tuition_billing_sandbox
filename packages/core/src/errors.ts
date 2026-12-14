@@ -42,3 +42,13 @@ export class UnbalancedEntryError extends DomainError {
     super("unbalanced_entry", message, 422);
   }
 }
+
+/**
+ * Thrown by a job handler when retrying cannot help (bad input, missing record). The queue marks the job
+ * `failed` immediately instead of scheduling a retry.
+ */
+export class PermanentJobError extends DomainError {
+  constructor(message: string) {
+    super("permanent_job_failure", message, 422);
+  }
+}

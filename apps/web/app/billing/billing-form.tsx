@@ -12,9 +12,38 @@ interface Summary {
   totalBilledCents: number;
 }
 
+interface JobView {
+  status: "queued" | "running" | "succeeded" | "failed" | "dead";
+  attempts: number;
+  lastError: string | null;
+  result: Summary | null;
+}
+
+const POLL_MS = 500;
+const POLL_TIMEOUT_MS = 120_000;
+
+/** Poll the job until it finishes (the worker runs it). */
+async function waitForJob(
+  jobId: string,
+  onStatus: (status: JobView["status"]) => void,
+): Promise<JobView> {
+  const deadline = Date.now() + POLL_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const response = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.message ?? `Request failed (${response.status})`);
+    const job = body as JobView;
+    onStatus(job.status);
+    if (job.status !== "queued" && job.status !== "running") return job;
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+  throw new Error("Still waiting for the worker — is it running? Check the Monitor.");
+}
+
 export function BillingForm({ defaultPeriod }: { defaultPeriod: Period }) {
   const [period, setPeriod] = useState(defaultPeriod);
   const [pending, setPending] = useState(false);
+  const [jobStatus, setJobStatus] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,6 +51,7 @@ export function BillingForm({ defaultPeriod }: { defaultPeriod: Period }) {
     event.preventDefault();
     setPending(true);
     setError(null);
+    setJobStatus(null);
     try {
       const response = await fetch("/api/billing/run", {
         method: "POST",
@@ -32,11 +62,20 @@ export function BillingForm({ defaultPeriod }: { defaultPeriod: Period }) {
       if (!response.ok) {
         setSummary(null);
         setError(body.message ?? `Request failed (${response.status})`);
-      } else {
-        setSummary(body as Summary);
+        return;
       }
-    } catch {
-      setError("Network error — is the dev server running?");
+      setJobStatus("queued");
+      const job = await waitForJob((body as { jobId: string }).jobId, setJobStatus);
+      if (job.status === "succeeded" && job.result) {
+        setSummary(job.result);
+      } else {
+        setSummary(null);
+        setError(
+          `Billing job ${job.status} after ${job.attempts} attempt(s)${job.lastError ? `: ${job.lastError}` : ""}`,
+        );
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error — is the dev server running?");
     } finally {
       setPending(false);
     }
@@ -61,9 +100,15 @@ export function BillingForm({ defaultPeriod }: { defaultPeriod: Period }) {
           disabled={pending || !period}
           className="rounded-md bg-slate-900 px-4 py-2 font-medium text-white disabled:opacity-60"
         >
-          {pending ? "Running…" : "Run billing"}
+          {pending ? (jobStatus === "running" ? "Running…" : "Queued…") : "Run billing"}
         </button>
       </form>
+
+      {pending && jobStatus ? (
+        <p className="text-sm text-slate-600" data-testid="job-status">
+          Billing job {jobStatus}…
+        </p>
+      ) : null}
 
       {error ? (
         <p

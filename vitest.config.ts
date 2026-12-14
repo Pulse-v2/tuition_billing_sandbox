@@ -14,7 +14,10 @@ export default defineConfig({
         test: {
           name: "integration",
           // Needs the local Supabase stack (`supabase start`).
-          include: ["packages/*/test/**/*.integration.test.ts"],
+          include: [
+            "packages/*/test/**/*.integration.test.ts",
+            "apps/worker/test/**/*.integration.test.ts",
+          ],
           environment: "node",
           testTimeout: 30_000,
           hookTimeout: 30_000,

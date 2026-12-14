@@ -14,10 +14,26 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: "pnpm dev",
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !isCI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: "pnpm dev",
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: !isCI,
+      timeout: 120_000,
+    },
+    {
+      // A real worker consumes the queue (billing.run, demo jobs). Extra workers are harmless: claims use
+      // FOR UPDATE SKIP LOCKED, so a dev worker that is already running simply shares the work.
+      command: "pnpm exec tsx src/index.ts",
+      cwd: "../worker",
+      wait: { stdout: /worker started/ },
+      timeout: 60_000,
+      env: {
+        ...(process.env as Record<string, string>),
+        WORKER_ID: "e2e-worker",
+        // Keep e2e deterministic: no automatic billing of the current month.
+        SCHEDULER_ENABLED: "false",
+      },
+    },
+  ],
 });

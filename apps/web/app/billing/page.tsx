@@ -21,13 +21,14 @@ export default async function BillingPage() {
 
   return (
     <>
-      <StaffHeader schoolName={staff.schoolName} role={staff.role} />
+      <StaffHeader schoolName={staff.schoolName} role={staff.role} active="billing" />
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Creates one invoice per active family for the month. Safe to run again: families already
-            billed for the period are skipped.
+            Queues a billing run that creates one invoice per active family for the month. Safe to
+            run again: families already billed for the period are skipped. The worker also schedules
+            this automatically from the school&apos;s billing day.
           </p>
         </div>
         <BillingForm defaultPeriod={currentPeriod(new Date(), staff.timezone)} />

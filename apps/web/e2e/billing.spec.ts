@@ -26,13 +26,17 @@ test("accountant runs billing; a second run skips every family", async ({ page }
 
   // A far-future month keeps this independent of the manual demo (re-runs only ever skip).
   await page.getByLabel("Billing period").fill("2099-12");
+  // The button queues a billing.run job; the result appears once the worker has run it.
   await page.getByRole("button", { name: "Run billing" }).click();
-  await expect(page.getByRole("region", { name: "Billing result" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Billing result" })).toBeVisible({
+    timeout: 30_000,
+  });
   const created = Number(await page.getByTestId("created").textContent());
   const skipped = Number(await page.getByTestId("skipped").textContent());
   expect(created + skipped).toBe(9);
 
   await page.getByRole("button", { name: "Run billing" }).click();
+  await expect(page.getByRole("button", { name: "Run billing" })).toBeEnabled({ timeout: 30_000 });
   await expect(page.getByTestId("created")).toHaveText("0");
   await expect(page.getByTestId("skipped")).toHaveText("9");
   await expect(page.getByTestId("total")).toHaveText("$0.00");

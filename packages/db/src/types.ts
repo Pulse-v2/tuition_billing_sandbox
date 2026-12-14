@@ -507,6 +507,74 @@ export type Database = {
           },
         ];
       };
+      jobs: {
+        Row: {
+          attempts: number;
+          created_at: string;
+          finished_at: string | null;
+          id: string;
+          idempotency_key: string | null;
+          last_error: string | null;
+          locked_by: string | null;
+          locked_until: string | null;
+          max_attempts: number;
+          payload: Json;
+          priority: number;
+          result: Json | null;
+          run_at: string;
+          school_id: string | null;
+          status: string;
+          type: string;
+          updated_at: string;
+        };
+        Insert: {
+          attempts?: number;
+          created_at?: string;
+          finished_at?: string | null;
+          id?: string;
+          idempotency_key?: string | null;
+          last_error?: string | null;
+          locked_by?: string | null;
+          locked_until?: string | null;
+          max_attempts?: number;
+          payload?: Json;
+          priority?: number;
+          result?: Json | null;
+          run_at?: string;
+          school_id?: string | null;
+          status?: string;
+          type: string;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          created_at?: string;
+          finished_at?: string | null;
+          id?: string;
+          idempotency_key?: string | null;
+          last_error?: string | null;
+          locked_by?: string | null;
+          locked_until?: string | null;
+          max_attempts?: number;
+          payload?: Json;
+          priority?: number;
+          result?: Json | null;
+          run_at?: string;
+          school_id?: string | null;
+          status?: string;
+          type?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "jobs_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       journal_entries: {
         Row: {
           created_at: string;
@@ -724,6 +792,7 @@ export type Database = {
       };
       schools: {
         Row: {
+          billing_day: number;
           created_at: string;
           id: string;
           name: string;
@@ -731,6 +800,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          billing_day?: number;
           created_at?: string;
           id?: string;
           name: string;
@@ -738,6 +808,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          billing_day?: number;
           created_at?: string;
           id?: string;
           name?: string;
@@ -835,6 +906,33 @@ export type Database = {
             referencedColumns: ["family_id", "school_id"];
           },
         ];
+      };
+      worker_heartbeats: {
+        Row: {
+          jobs_processed: number;
+          last_seen_at: string;
+          started_at: string;
+          stopped_at: string | null;
+          version: string;
+          worker_id: string;
+        };
+        Insert: {
+          jobs_processed?: number;
+          last_seen_at?: string;
+          started_at?: string;
+          stopped_at?: string | null;
+          version?: string;
+          worker_id: string;
+        };
+        Update: {
+          jobs_processed?: number;
+          last_seen_at?: string;
+          started_at?: string;
+          stopped_at?: string | null;
+          version?: string;
+          worker_id?: string;
+        };
+        Relationships: [];
       };
     };
     Views: {
