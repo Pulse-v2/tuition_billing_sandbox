@@ -50,6 +50,13 @@ export type Database = {
             referencedColumns: ["family_id", "school_id"];
           },
           {
+            foreignKeyName: "adjustments_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
             foreignKeyName: "adjustments_journal_entry_id_fkey";
             columns: ["journal_entry_id"];
             isOneToOne: false;
@@ -329,6 +336,13 @@ export type Database = {
             referencedRelation: "family_balances";
             referencedColumns: ["family_id", "school_id"];
           },
+          {
+            foreignKeyName: "family_discounts_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
+          },
         ];
       };
       fee_plans: {
@@ -423,6 +437,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "family_balances";
             referencedColumns: ["family_id", "school_id"];
+          },
+          {
+            foreignKeyName: "guardians_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
           },
           {
             foreignKeyName: "guardians_profile_id_fkey";
@@ -541,6 +562,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "family_balances";
             referencedColumns: ["family_id", "school_id"];
+          },
+          {
+            foreignKeyName: "invoices_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
           },
           {
             foreignKeyName: "invoices_journal_entry_id_fkey";
@@ -743,6 +771,13 @@ export type Database = {
             referencedColumns: ["family_id", "school_id"];
           },
           {
+            foreignKeyName: "ledger_accounts_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
+          },
+          {
             foreignKeyName: "ledger_accounts_school_id_fkey";
             columns: ["school_id"];
             isOneToOne: false;
@@ -793,6 +828,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "family_balances";
             referencedColumns: ["family_id", "school_id"];
+          },
+          {
+            foreignKeyName: "memberships_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
           },
           {
             foreignKeyName: "memberships_profile_id_fkey";
@@ -911,6 +953,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "family_balances";
             referencedColumns: ["family_id", "school_id"];
+          },
+          {
+            foreignKeyName: "payments_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
           },
           {
             foreignKeyName: "payments_invoice_same_school_fk";
@@ -1067,6 +1116,13 @@ export type Database = {
             referencedRelation: "family_balances";
             referencedColumns: ["family_id", "school_id"];
           },
+          {
+            foreignKeyName: "students_family_same_school_fk";
+            columns: ["family_id", "school_id"];
+            isOneToOne: false;
+            referencedRelation: "family_list";
+            referencedColumns: ["id", "school_id"];
+          },
         ];
       };
       webhook_events: {
@@ -1156,6 +1212,50 @@ export type Database = {
           balance_cents: number | null;
           family_id: string | null;
           school_id: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "families_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      family_list: {
+        Row: {
+          balance_cents: number | null;
+          billing_email: string | null;
+          created_at: string | null;
+          has_past_due: boolean | null;
+          id: string | null;
+          name: string | null;
+          school_id: string | null;
+          status: string | null;
+          student_names: string | null;
+        };
+        Insert: {
+          balance_cents?: never;
+          billing_email?: string | null;
+          created_at?: string | null;
+          has_past_due?: never;
+          id?: string | null;
+          name?: string | null;
+          school_id?: string | null;
+          status?: string | null;
+          student_names?: never;
+        };
+        Update: {
+          balance_cents?: never;
+          billing_email?: string | null;
+          created_at?: string | null;
+          has_past_due?: never;
+          id?: string | null;
+          name?: string | null;
+          school_id?: string | null;
+          status?: string | null;
+          student_names?: never;
         };
         Relationships: [
           {

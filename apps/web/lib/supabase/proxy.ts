@@ -1,9 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED_PREFIXES = ["/billing", "/monitor"];
+const PROTECTED_PREFIXES = ["/billing", "/monitor", "/families", "/settings", "/portal"];
 
-/** Refresh the Supabase session cookie on every request and keep signed-out users off staff pages. */
+/** Refresh the Supabase session cookie on every request and keep signed-out users off staff and portal pages. */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
 

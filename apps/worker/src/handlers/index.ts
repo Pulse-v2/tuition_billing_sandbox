@@ -3,7 +3,12 @@ import type { Stripe, StripeMode } from "@tbs/payments";
 import { billingRunHandler } from "./billing";
 import { chaosSetCardHandler } from "./chaos";
 import { demoFlakyHandler, demoSleepHandler } from "./demo";
-import { invoiceChargeHandler, notifyPastDueHandler, stripeEventProcessHandler } from "./payments";
+import {
+  invoiceChargeHandler,
+  notifyPastDueHandler,
+  notifyReminderHandler,
+  stripeEventProcessHandler,
+} from "./payments";
 import type { HandlerRegistry } from "./types";
 
 export { defineHandler } from "./types";
@@ -32,6 +37,7 @@ export function createHandlers(options: CreateHandlersOptions = {}): HandlerRegi
     [JOB_TYPES.demoFlaky]: demoFlakyHandler,
     [JOB_TYPES.stripeEventProcess]: stripeEventProcessHandler({ chaosEnabled }),
     [JOB_TYPES.notifyPastDue]: notifyPastDueHandler,
+    [JOB_TYPES.notifyReminder]: notifyReminderHandler,
   };
   if (!options.stripe) return base;
   return {

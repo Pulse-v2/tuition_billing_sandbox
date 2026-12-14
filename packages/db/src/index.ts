@@ -6,8 +6,8 @@ export { runBillingForPeriod } from "./billing";
 export type { BillingSummary, RunBillingInput } from "./billing";
 export { postAdjustment, postAdjustmentSchema } from "./adjustments";
 export type { PostAdjustmentInput, PostAdjustmentResult } from "./adjustments";
-export { getStaffMemberships, requireStaff } from "./staff";
-export type { StaffMembership, StaffRole } from "./staff";
+export { getStaffMemberships, requireStaff, getParentMemberships, requireParent } from "./staff";
+export type { StaffMembership, StaffRole, ParentMembership } from "./staff";
 export { setActor, toCents } from "./util";
 export type { Database, Json, Tables, TablesInsert, TablesUpdate } from "./types";
 export {
@@ -53,6 +53,8 @@ export {
   invoiceChargeKey,
   stripeEventProcessPayload,
   notifyPastDuePayload,
+  notifyReminderPayload,
+  notifyReminderKey,
   chaosSetCardPayload,
   TEST_CARDS,
 } from "./jobs";
@@ -63,6 +65,7 @@ export type {
   InvoiceChargePayload,
   StripeEventProcessPayload,
   NotifyPastDuePayload,
+  NotifyReminderPayload,
   ChaosSetCardPayload,
 } from "./jobs";
 export { listRecentWebhookEvents } from "./webhook-events";
@@ -104,3 +107,71 @@ export type {
   TimelineOpsAction,
   MonitorFamily,
 } from "./monitor";
+export {
+  FAMILY_SORTS,
+  FAMILY_STATUSES,
+  listFamiliesSchema,
+  listFamilies,
+  encodeFamilyCursor,
+  decodeFamilyCursor,
+  getFamilyDetail,
+  familyStatement,
+  familyAuditHistory,
+} from "./families";
+export type {
+  FamilySort,
+  FamilyStatus,
+  SortDir,
+  ListFamiliesInput,
+  FamilyListRow,
+  FamilyListPage,
+  FamilyDetail,
+  StatementLine,
+  AuditEntry,
+} from "./families";
+export {
+  addStudent,
+  addStudentSchema,
+  changeFeePlan,
+  changeFeePlanSchema,
+  applyDiscount,
+  removeDiscount,
+  familyDiscountSchema,
+  chargeInvoiceNow,
+  chargeNowSchema,
+  enqueueReminders,
+  enqueueRemindersSchema,
+} from "./staff-actions";
+export type {
+  AddStudentInput,
+  ChangeFeePlanInput,
+  FamilyDiscountInput,
+  ChargeNowInput,
+  ChargeNowResult,
+  EnqueueRemindersInput,
+  EnqueueRemindersResult,
+} from "./staff-actions";
+export {
+  listFeePlans,
+  createFeePlan,
+  updateFeePlan,
+  feePlanFields,
+  createFeePlanSchema,
+  updateFeePlanSchema,
+  listDiscounts,
+  createDiscount,
+  updateDiscount,
+  discountFields,
+  createDiscountSchema,
+  updateDiscountSchema,
+} from "./catalog";
+export type {
+  FeePlan,
+  DiscountDef,
+  CreateFeePlanInput,
+  UpdateFeePlanInput,
+  CreateDiscountInput,
+  UpdateDiscountInput,
+} from "./catalog";
+export { getPortalView } from "./portal";
+export type { PortalView } from "./portal";

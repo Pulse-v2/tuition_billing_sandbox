@@ -82,3 +82,18 @@ export function paymentTransition(
 ): Transition<PaymentStatus> {
   return transition(PAYMENT_TRANSITIONS, "payment", current, event);
 }
+
+/** Saved-card kinds the sandbox can store: Stripe's always-succeeding and always-declining test cards. */
+export type TestCardKind = "visa" | "decline";
+
+/**
+ * Stripe test card numbers accepted by the fake card form (STRIPE_FAKE mode): 4242… succeeds; 4000 0000 0000 0341
+ * attaches but every charge is declined, as in Stripe test mode. Spaces and dashes are ignored; any other number is
+ * rejected (null).
+ */
+export function testCardFromNumber(cardNumber: string): TestCardKind | null {
+  const digits = cardNumber.replace(/[\s-]/g, "");
+  if (digits === "4242424242424242") return "visa";
+  if (digits === "4000000000000341") return "decline";
+  return null;
+}

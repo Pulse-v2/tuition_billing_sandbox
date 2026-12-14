@@ -13,8 +13,9 @@ export default async function LoginPage({
       <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
       <LoginForm next={next} />
       <p className="text-xs text-slate-500">
-        Local demo users: <code>accountant@maple.test</code> / <code>Password123!</code> (see
-        README).
+        Local demo users (password <code>Password123!</code>): staff{" "}
+        <code>accountant@maple.test</code>, <code>admin@maple.test</code>; parent{" "}
+        <code>parent1@maple.test</code> (see README).
       </p>
     </main>
   );

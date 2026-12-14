@@ -67,3 +67,27 @@ export function formatUsd(cents: Cents): string {
   assertCents(cents);
   return usd.format(cents / 100);
 }
+
+const USD_INPUT = /^\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/;
+
+/**
+ * Parse a dollar amount typed by a person ("1,234.5", "$50", "0.07") into integer cents, without floats: the digits
+ * are combined as strings. Rejects negatives, more than 2 decimals and anything else (ValidationError).
+ */
+export function parseUsdToCents(input: string): Cents {
+  const match = USD_INPUT.exec(input.trim());
+  if (!match) throw new ValidationError(`"${input}" is not a dollar amount like 1,234.56`);
+  const dollars = match[1]!.replaceAll(",", "");
+  const cents = (match[2] ?? "").padEnd(2, "0");
+  const value = Number(`${dollars}${cents}`);
+  assertCents(value);
+  return value;
+}
+
+/** "1234.50" for 123450 cents: the plain decimal form used to pre-fill amount inputs. String-based, no floats. */
+export function centsToDecimalString(cents: Cents): string {
+  assertCents(cents);
+  if (cents < 0) return `-${centsToDecimalString(-cents)}`;
+  const digits = String(cents).padStart(3, "0");
+  return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}

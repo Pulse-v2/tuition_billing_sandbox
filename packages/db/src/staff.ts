@@ -54,3 +54,49 @@ export async function requireStaff(
   }
   return match;
 }
+
+export interface ParentMembership {
+  schoolId: string;
+  schoolName: string;
+  familyId: string;
+  familyName: string;
+}
+
+/** The families the profile is a parent of (normally one). */
+export async function getParentMemberships(db: Db, profileId: string): Promise<ParentMembership[]> {
+  const rows = await db<
+    { school_id: string; school_name: string; family_id: string; family_name: string }[]
+  >`
+    select m.school_id, s.name as school_name, f.id as family_id, f.name as family_name
+    from public.memberships m
+    join public.schools s on s.id = m.school_id
+    join public.families f on f.id = m.family_id
+    where m.profile_id = ${profileId} and m.role = 'parent'
+    order by f.name
+  `;
+  return rows.map((r) => ({
+    schoolId: r.school_id,
+    schoolName: r.school_name,
+    familyId: r.family_id,
+    familyName: r.family_name,
+  }));
+}
+
+/**
+ * The caller's parent membership for `familyId`, or for their only family when omitted. Throws ForbiddenError for
+ * any other family: a parent can only ever act on their own family (CLAUDE.md rule 5; RLS is the second gate).
+ */
+export async function requireParent(
+  db: Db,
+  profileId: string,
+  familyId?: string,
+): Promise<ParentMembership> {
+  const memberships = await getParentMemberships(db, profileId);
+  const match = familyId
+    ? memberships.find((m) => m.familyId === familyId)
+    : memberships.length === 1
+      ? memberships[0]
+      : undefined;
+  if (!match) throw new ForbiddenError("This family is not yours");
+  return match;
+}

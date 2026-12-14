@@ -18,14 +18,23 @@ create temp table t as select
   (select id from public.families where name = 'Jensen family') as river_family,
   (select id from public.discounts where name = 'Sibling discount'
      and school_id = (select id from public.schools where name = 'Maple Grove Academy')) as maple_sibling;
+-- Expected counts, read before RLS applies: the demo and the e2e suite add students and fee plans to the seeded
+-- schools, so the seed's literal counts (14 students, 3 plans) are not stable.
+alter table t add column maple_students bigint, add column maple_plans bigint, add column river_plans bigint;
+update t set
+  maple_students = (select count(*) from public.students where school_id = t.maple),
+  maple_plans = (select count(*) from public.fee_plans where school_id = t.maple),
+  river_plans = (select count(*) from public.fee_plans where school_id = t.river);
 grant select on t to authenticated;
 
 -- ---- accountant@maple.test
 select pg_temp.login_as('accountant@maple.test');
 
 select is((select count(*) from public.families), 9::bigint, 'accountant sees all 9 families of their school');
-select is((select count(*) from public.students), 14::bigint, 'accountant sees all 14 students of their school');
-select is((select count(*) from public.fee_plans), 3::bigint, 'accountant sees their school''s fee plans');
+select is((select count(*) from public.students), (select maple_students from t),
+  'accountant sees all students of their school');
+select is((select count(*) from public.fee_plans), (select maple_plans from t),
+  'accountant sees their school''s fee plans');
 select is((select count(*) from public.families where school_id = (select river from t)), 0::bigint,
   'accountant sees 0 families of another school');
 select is((select count(*) from public.students where school_id = (select river from t)), 0::bigint,
@@ -87,7 +96,7 @@ select is((select status from public.families where id = (select river_family fr
   'accountant update of another school''s family changed nothing');
 select is((select name from public.families where id = (select river_family from t)), 'Jensen family',
   'admin update of another school''s family changed nothing');
-select is((select count(*) from public.fee_plans where school_id = (select river from t)), 3::bigint,
+select is((select count(*) from public.fee_plans where school_id = (select river from t)), (select river_plans from t),
   'admin delete in another school removed nothing');
 
 -- Composite FK: a row cannot point at another school's family even when written by service code.

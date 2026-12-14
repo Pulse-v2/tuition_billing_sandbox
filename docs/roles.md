@@ -26,6 +26,7 @@ Postgres row level security (`supabase/migrations/0004_rls.sql`) and, from Phase
 | enrollments | own school | own school | — |
 | discounts | own school | own school | — |
 | family_discounts / student_discounts | own school | own school | — |
+| family_list (view: family + balance + past-due flag) | own school | own school | own family |
 | audit_log | own school | own school | — |
 | invoices, invoice_lines | own school | own school | own family |
 | family_balances (view) | own school | own school | own family |
@@ -73,6 +74,32 @@ Notes:
   above means exactly that.
 - Service code (the worker, route handlers using the server connection) connects as a privileged role and bypasses
   RLS; it must perform its own role/scope checks (CLAUDE.md rule 5).
+
+## Staff and portal APIs (Phase 6)
+
+Every route checks the role in the handler (`staffCaller` / `parentCaller` in `apps/web/lib/api.ts`), validates its
+input with zod, and checks every id against the caller's school (staff: another school's id is a 404) or family
+(parents: another family's invoice is a 403). Mutations run in one transaction with the actor set, so the audit
+trigger records who did what.
+
+| Method | Path | Who | Body / query |
+|---|---|---|---|
+| GET | `/api/families` | admin, accountant | `q`, `status`, `balance=positive`, `pastDue`, `sort` (name, balance, created), `dir`, `limit` ≤ 100, `cursor` |
+| POST | `/api/families/reminders` | admin, accountant | `{ familyIds: uuid[1..100] }` → one `notify.reminder` per family per day |
+| POST | `/api/families/{id}/students` | admin | `{ firstName, lastName, grade (K, 0–12), feePlanId?, startsOn? }` |
+| POST | `/api/families/{id}/enrollments` | admin | `{ studentId, feePlanId, effectiveOn }` (change fee plan) |
+| POST | `/api/families/{id}/discounts` | admin, accountant | `{ discountId, studentId? }` |
+| DELETE | `/api/families/{id}/discounts/{discountId}` | admin, accountant | `?studentId=` |
+| POST | `/api/families/{id}/adjustments` | admin, accountant | `{ kind: credit \| write_off \| debit, amountCents > 0, reason (3–500 chars) }` |
+| POST | `/api/invoices/{id}/charge` | admin, accountant | — retry charge now (open / past-due invoices) |
+| GET, POST | `/api/fee-plans` | GET staff, POST admin | `{ name, amountCents, active? }` |
+| PATCH | `/api/fee-plans/{id}` | admin | any of `name`, `amountCents`, `active` |
+| GET, POST | `/api/discounts` | GET staff, POST admin | `{ name, kind, value, scope, appliesFromChild?, active? }` |
+| PATCH | `/api/discounts/{id}` | admin | any of the above |
+| GET | `/api/portal` | parent | — own family only |
+| POST | `/api/portal/invoices/{id}/pay` | parent | — own family's open / past-due invoice, else 403 |
+| POST | `/api/portal/card/setup-intent` | parent | — real Stripe mode only |
+| POST | `/api/portal/card` | parent | `{ setupIntentId }` (real Stripe) or `{ cardNumber }` (fake mode, test numbers only) |
 
 ## Helper functions (`private` schema, not exposed through the Data API)
 

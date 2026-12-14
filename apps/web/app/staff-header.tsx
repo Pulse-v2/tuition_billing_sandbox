@@ -2,7 +2,9 @@ import Link from "next/link";
 import { signOut } from "./login/actions";
 
 const NAV = [
+  { key: "families", href: "/families", label: "Families" },
   { key: "billing", href: "/billing", label: "Billing" },
+  { key: "settings", href: "/settings/fee-plans", label: "Fee plans & discounts" },
   { key: "monitor", href: "/monitor", label: "Monitor" },
 ] as const;
 

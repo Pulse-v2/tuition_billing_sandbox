@@ -2,6 +2,7 @@
 
 import { formatUsd, type Period } from "@tbs/core";
 import { useState } from "react";
+import { useHydrated } from "@/components/use-hydrated";
 
 interface Summary {
   period: Period;
@@ -42,6 +43,7 @@ async function waitForJob(
 
 export function BillingForm({ defaultPeriod }: { defaultPeriod: Period }) {
   const [period, setPeriod] = useState(defaultPeriod);
+  const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [jobStatus, setJobStatus] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -97,7 +99,7 @@ export function BillingForm({ defaultPeriod }: { defaultPeriod: Period }) {
         </label>
         <button
           type="submit"
-          disabled={pending || !period}
+          disabled={!hydrated || pending || !period}
           className="rounded-md bg-slate-900 px-4 py-2 font-medium text-white disabled:opacity-60"
         >
           {pending ? (jobStatus === "running" ? "Running…" : "Queued…") : "Run billing"}

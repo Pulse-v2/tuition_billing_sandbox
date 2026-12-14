@@ -237,6 +237,34 @@ pnpm worker:supervised     # restarts the worker after any non-zero exit
 
 Walkthrough with talking points: [docs/demo-script.md](docs/demo-script.md).
 
+## Staff tools and parent portal
+
+Sign in and you land on the right place for your role: staff on **Families**, parents on **My account** (`/portal`).
+
+**Staff (admin, accountant)**
+
+- `/families`: search by family name, billing email or student name, filter by status, balance > 0 or past due, sort
+  by name, balance or date added. Pages use keyset (cursor) pagination on (sort key, id), so pages never overlap or
+  skip rows, even when many families share a balance. Select families and **Send reminder** to queue one
+  `notify.reminder` job per family per day (email arrives in Phase 7).
+- `/families/{id}`: guardians, students and enrollments, discounts, invoices with their lines, payments, the
+  **ledger statement** with a running balance, and the audit history.
+  - Actions: manual adjustment (credit, write-off or extra charge, reason required), apply or remove a discount, and
+    retry a charge now.
+  - Admin-only actions: add a student, change fee plan.
+- `/settings/fee-plans`, `/settings/discounts`: admins create, edit and deactivate. Plans and discounts are never
+  deleted, because invoices refer to them. Accountants get a read-only view.
+
+**Parents** (`/portal`): balance due, open invoices, payment history and students.
+
+- **Pay now** charges a past-due invoice, or moves a scheduled retry to now.
+- **Update card**: with a real Stripe test account this is a SetupIntent with the Stripe Payment Element (set
+  `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`). In fake mode it is a sandbox form that accepts `4242 4242 4242 4242` (and
+  `4000 0000 0000 0341` to simulate declines).
+
+Every action goes through a route handler with zod validation and a role and scope check, writes its audit row, and
+shows up on `/monitor` as jobs, webhooks and ledger entries. The API table is in [docs/roles.md](docs/roles.md).
+
 ## Seed data and test users
 
 `supabase db reset` loads [supabase/seed.sql](supabase/seed.sql): two schools, each with an admin, an accountant,

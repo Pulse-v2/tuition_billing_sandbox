@@ -1,4 +1,4 @@
-import { PermanentJobError } from "@tbs/core";
+import { ConflictError, ForbiddenError, NotFoundError, PermanentJobError } from "@tbs/core";
 import { setActor, TEST_CARDS, withTransaction, type Db } from "@tbs/db";
 import { fakeCustomerId } from "./fake-stripe";
 import type { Stripe } from "./stripe";
@@ -72,4 +72,84 @@ export async function setFamilyCard(
     `;
   });
   return { familyId: family.id, customerId, paymentMethodId, card: input.card };
+}
+
+/**
+ * Real Stripe only: start a card update from the parent portal. Creates the family's customer if it has none
+ * (idempotency key per family, so a double click cannot create two) and returns a SetupIntent client secret for the
+ * Payment Element. The card itself never touches our servers.
+ */
+export async function createCardSetupIntent(
+  db: Db,
+  stripe: Stripe,
+  input: { familyId: string; actorId: string | null },
+): Promise<{ clientSecret: string; setupIntentId: string }> {
+  const [family] = await db<
+    { id: string; billing_email: string; stripe_customer_id: string | null }[]
+  >`
+    select id, billing_email, stripe_customer_id from public.families where id = ${input.familyId}
+  `;
+  if (!family) throw new NotFoundError("Family not found");
+
+  let customerId = family.stripe_customer_id;
+  if (!customerId) {
+    const customer = await stripe.customers.create(
+      { email: family.billing_email, metadata: { family_id: family.id } },
+      { idempotencyKey: `customer:${family.id}` },
+    );
+    customerId = customer.id;
+    await withTransaction(db, async (tx) => {
+      await setActor(tx, input.actorId);
+      await tx`
+        update public.families set stripe_customer_id = ${customerId}
+        where id = ${family.id} and stripe_customer_id is null
+      `;
+    });
+  }
+
+  const intent = await stripe.setupIntents.create({
+    customer: customerId,
+    usage: "off_session",
+    allowed_payment_method_types: ["card"],
+    metadata: { family_id: family.id },
+  });
+  if (!intent.client_secret) throw new Error("SetupIntent has no client_secret");
+  return { clientSecret: intent.client_secret, setupIntentId: intent.id };
+}
+
+/**
+ * Real Stripe only: after the Payment Element confirmed the SetupIntent, make its card the family's default (on the
+ * Stripe customer, for future off-session charges, and in our families row). The SetupIntent must belong to this
+ * family's customer and have succeeded; anything else is a 403/409, so one family cannot claim another's card.
+ */
+export async function confirmCardSetup(
+  db: Db,
+  stripe: Stripe,
+  input: { familyId: string; setupIntentId: string; actorId: string | null },
+): Promise<{ paymentMethodId: string }> {
+  const [family] = await db<{ id: string; stripe_customer_id: string | null }[]>`
+    select id, stripe_customer_id from public.families where id = ${input.familyId}
+  `;
+  if (!family) throw new NotFoundError("Family not found");
+
+  const intent = await stripe.setupIntents.retrieve(input.setupIntentId);
+  const customer = typeof intent.customer === "string" ? intent.customer : intent.customer?.id;
+  if (!family.stripe_customer_id || customer !== family.stripe_customer_id) {
+    throw new ForbiddenError("This card setup belongs to another customer");
+  }
+  if (intent.status !== "succeeded") {
+    throw new ConflictError(`Card setup is ${intent.status}, not succeeded`);
+  }
+  const paymentMethodId =
+    typeof intent.payment_method === "string" ? intent.payment_method : intent.payment_method?.id;
+  if (!paymentMethodId) throw new ConflictError("Card setup has no payment method");
+
+  await stripe.customers.update(family.stripe_customer_id, {
+    invoice_settings: { default_payment_method: paymentMethodId },
+  });
+  await withTransaction(db, async (tx) => {
+    await setActor(tx, input.actorId);
+    await tx`update public.families set default_payment_method_id = ${paymentMethodId} where id = ${family.id}`;
+  });
+  return { paymentMethodId };
 }

@@ -12,6 +12,7 @@ export const JOB_TYPES = {
   invoiceCharge: "invoice.charge",
   stripeEventProcess: "stripe.event.process",
   notifyPastDue: "notify.past_due",
+  notifyReminder: "notify.reminder",
   chaosSetCard: "chaos.set_card",
 } as const;
 
@@ -61,6 +62,18 @@ export const notifyPastDuePayload = z.object({
   invoiceId: z.guid(),
 });
 export type NotifyPastDuePayload = z.infer<typeof notifyPastDuePayload>;
+
+/** Staff "send reminder" bulk action: remind a family of its open balance. `actorId`: the staff member who asked. */
+export const notifyReminderPayload = z.object({
+  familyId: z.guid(),
+  actorId: z.guid().nullable(),
+});
+export type NotifyReminderPayload = z.infer<typeof notifyReminderPayload>;
+
+/** One reminder per family per day (`day` = YYYY-MM-DD in the school's time zone): repeated clicks enqueue nothing. */
+export function notifyReminderKey(familyId: string, day: string): string {
+  return `notify.reminder:${familyId}:${day}`;
+}
 
 /**
  * Chaos panel: switch a family's saved card to the always-declining test card, or back to a good one. Runs on the

@@ -11,6 +11,10 @@ begin
   perform set_config('role', 'authenticated', true);
 end $$;
 
+-- Read before RLS applies: integration-test fixture schools may hold inactive families of their own.
+create temp table before as select (select count(*) from public.families where status = 'inactive') as inactive;
+grant select on before to authenticated;
+
 -- parent2@maple.test: Brooks family, 2 children, 2 guardians (one with a login).
 select pg_temp.login_as('parent2@maple.test');
 
@@ -52,7 +56,7 @@ update public.families set status = 'inactive';
 update public.guardians set phone = '+15550008888' where profile_id is null;
 
 reset role;
-select is((select count(*) from public.families where status = 'inactive'), 0::bigint,
+select is((select count(*) from public.families where status = 'inactive'), (select inactive from before),
   'parent update of families.status changed nothing');
 select is((select count(*) from public.guardians where phone = '+15550008888'), 0::bigint,
   'parent cannot update the other guardian of their family');

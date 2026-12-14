@@ -20,5 +20,5 @@ export type {
   WebhookDelivery,
   RecordedRequest,
 } from "./fake-stripe";
-export { setFamilyCard } from "./cards";
+export { setFamilyCard, createCardSetupIntent, confirmCardSetup } from "./cards";
 export type { SetFamilyCardInput, SetFamilyCardResult, StripeMode } from "./cards";
