@@ -41,7 +41,10 @@ test("Monitor shows demo jobs moving from queued to succeeded live", async ({ pa
   expect(response.status()).toBe(202);
   const { jobIds } = (await response.json()) as { jobIds: string[] };
   expect(jobIds).toHaveLength(50);
-  await expect(page.getByRole("status")).toHaveText("Enqueued 50 demo.sleep jobs");
+  // Scoped: the Next dev indicator ("Compiling…") is also a role=status element.
+  await expect(page.getByRole("region", { name: "Demo jobs" }).getByRole("status")).toHaveText(
+    "Enqueued 50 demo.sleep jobs",
+  );
 
   // The last job waits behind the others (4 at a time, 0.3–3 s each): it arrives over Realtime as queued…
   const row = page.locator(`[data-testid="job-row"][data-job-id="${jobIds.at(-1)}"]`);
