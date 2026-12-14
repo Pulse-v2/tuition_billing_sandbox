@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { createDb } from "@tbs/db";
 import pino from "pino";
 import { loadConfig } from "./config";
-import { createStripe } from "@tbs/payments";
+import { createFakeStripe, createStripe, type Stripe } from "@tbs/payments";
 import { createHandlers } from "./handlers";
 import { scheduleBilling } from "./scheduler";
 import { createWorker } from "./worker";
@@ -16,12 +16,28 @@ const VERSION = process.env.npm_package_version ?? "0.0.0";
 const config = loadConfig();
 const log = pino({ name: "worker", level: config.logLevel });
 const db = createDb(config.databaseUrl, { max: config.concurrency + 3 });
-const stripe = config.stripeSecretKey ? createStripe(config.stripeSecretKey) : null;
-if (!stripe)
+let stripe: Stripe | null = null;
+if (config.stripeMode === "stripe" && config.stripeSecretKey) {
+  stripe = createStripe(config.stripeSecretKey);
+} else if (config.stripeMode === "fake" && config.stripeWebhookSecret) {
+  stripe = createFakeStripe({
+    webhookSecret: config.stripeWebhookSecret,
+    webhookUrl: config.fakeStripeWebhookUrl,
+    onDeliveryError: (error, delivery) =>
+      log.error({ err: error, event_id: delivery.eventId }, "fake Stripe: webhook delivery failed"),
+  }).stripe;
+  log.info({ webhook_url: config.fakeStripeWebhookUrl }, "using the built-in fake Stripe");
+} else {
   log.warn(
-    "STRIPE_SECRET_KEY not set: invoice.charge jobs stay queued until a worker with a key runs",
+    "No STRIPE_SECRET_KEY and STRIPE_FAKE is off: invoice.charge jobs stay queued until a worker with Stripe runs",
   );
-const handlers = createHandlers({ stripe });
+}
+if (config.chaosEnabled) log.warn("CHAOS_ENABLED: this worker obeys the Monitor's chaos flags");
+const handlers = createHandlers({
+  stripe,
+  stripeMode: config.stripeMode ?? "stripe",
+  chaosEnabled: config.chaosEnabled,
+});
 
 const worker = createWorker({
   db,
@@ -78,6 +94,8 @@ log.info(
     concurrency: config.concurrency,
     scheduler: config.schedulerEnabled,
     time_scale: config.timeScale,
+    stripe: config.stripeMode ?? "off",
+    chaos: config.chaosEnabled,
     types: Object.keys(handlers),
   },
   "worker started",

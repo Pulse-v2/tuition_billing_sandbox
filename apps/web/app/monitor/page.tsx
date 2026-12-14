@@ -1,4 +1,5 @@
 import { requireStaffPage } from "@/lib/auth";
+import { serverEnv } from "@/lib/env";
 import { StaffHeader } from "../staff-header";
 import { loadMonitorState } from "./load-state";
 import { MonitorView } from "./monitor-view";
@@ -20,25 +21,22 @@ export default async function MonitorPage() {
     );
   }
 
-  const state = await loadMonitorState(staff.schoolId);
+  const state = await loadMonitorState(staff);
+  // The Chaos panel is rendered for admins only; the API checks the role (and CHAOS_ENABLED) again.
+  const showChaos = staff.role === "admin" && serverEnv().CHAOS_ENABLED;
 
   return (
     <>
       <StaffHeader schoolName={staff.schoolName} role={staff.role} active="monitor" wide />
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10">
+      <main className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-8">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Monitor</h1>
           <p className="mt-1 text-sm text-slate-600">
-            The job queue for {staff.schoolName}, live. Kill the worker mid-run and watch its jobs
-            get reclaimed after the lease expires.
+            {staff.schoolName}, live: jobs, Stripe webhooks and the ledger as they happen.
+            {showChaos ? " Use the Chaos panel to break things and watch the system recover." : ""}
           </p>
         </div>
-        <MonitorView
-          schoolId={staff.schoolId}
-          initialJobs={state.jobs}
-          initialHeartbeats={state.heartbeats}
-          initialWebhookEvents={state.webhookEvents}
-        />
+        <MonitorView schoolId={staff.schoolId} initial={state} showChaos={showChaos} />
       </main>
     </>
   );

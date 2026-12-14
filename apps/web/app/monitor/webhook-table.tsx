@@ -12,41 +12,6 @@ const BADGE: Record<WebhookStatus, string> = {
   failed: "bg-red-100 text-red-800",
 };
 
-/** webhook_events columns as Realtime delivers them. */
-export interface WebhookEventRow {
-  id: string;
-  stripe_event_id: string;
-  type: string;
-  status: WebhookStatus;
-  error: string | null;
-  duplicate_count: number;
-  received_at: string;
-  updated_at: string;
-}
-
-export function fromWebhookRow(row: WebhookEventRow): MonitorWebhookEvent {
-  return {
-    id: row.id,
-    stripeEventId: row.stripe_event_id,
-    type: row.type,
-    status: row.status,
-    error: row.error,
-    deliveries: 1 + row.duplicate_count,
-    // Normalise Postgres text timestamps to ISO so string sorting works.
-    receivedAt: new Date(row.received_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString(),
-  };
-}
-
-/** Keep the newer copy when a refetch and a Realtime event race. */
-export function mergeWebhookEvent(
-  map: Map<string, MonitorWebhookEvent>,
-  event: MonitorWebhookEvent,
-): void {
-  const current = map.get(event.id);
-  if (!current || current.updatedAt <= event.updatedAt) map.set(event.id, event);
-}
-
 export function WebhookTable({
   events,
   now,
@@ -60,7 +25,7 @@ export function WebhookTable({
 
   return (
     <section aria-label="Webhook events" className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Stripe webhook events</h2>
+      <h2 className="text-sm font-semibold text-slate-800">Latest Stripe events</h2>
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <table className="w-full text-left text-sm" aria-label="Webhook events table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
@@ -77,7 +42,7 @@ export function WebhookTable({
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
-                  No webhook events yet. Run billing with Stripe connected (see README).
+                  No webhook events yet. Run billing with Stripe (or STRIPE_FAKE=true) connected.
                 </td>
               </tr>
             ) : (

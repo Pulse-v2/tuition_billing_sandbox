@@ -108,7 +108,8 @@ Background work runs through a Postgres-backed queue (`public.jobs`) consumed by
 - **Shutdown:** SIGTERM or Ctrl+C stops claiming, waits for running jobs (up to 20 s) and records `stopped_at`. A
   second Ctrl+C exits at once.
 
-Handlers live in [apps/worker/src/handlers](apps/worker/src/handlers): `billing.run`, `demo.sleep` and `demo.flaky`.
+Handlers live in [apps/worker/src/handlers](apps/worker/src/handlers): `billing.run`, `invoice.charge`,
+`stripe.event.process`, `notify.past_due`, `chaos.set_card`, `demo.sleep` and `demo.flaky`.
 Every handler must be idempotent, because a job can run again after a lost lease.
 
 Worker settings (all optional): `WORKER_CONCURRENCY` (4), `WORKER_POLL_MS` (500), `WORKER_LEASE_MS` (30000),
@@ -117,9 +118,9 @@ Worker settings (all optional): `WORKER_CONCURRENCY` (4), `WORKER_POLL_MS` (500)
 
 ### Monitor
 
-Open http://localhost:3000/monitor as staff. It shows the latest 100 jobs of your school, updated live over Supabase
-Realtime (RLS limits each staff member to their own school), and a heartbeat indicator: green when a worker beat in
-the last 15 s, grey when it stopped cleanly, red when it went silent.
+Open http://localhost:3000/monitor as staff. Its panels and the Chaos panel are described in
+[System Monitor and Chaos panel](#system-monitor-and-chaos-panel) below. The heartbeat indicator is green when a
+worker beat in the last 15 s, grey when it stopped cleanly, red when it went silent.
 
 To try the crash demo, run web and worker in **separate terminals**, so that stopping the worker leaves the web app
 running:
@@ -158,8 +159,8 @@ Invoices are charged automatically to each family's saved test card. The flow:
      nothing (rules in [packages/core/src/payments.ts](packages/core/src/payments.ts)).
    - Other event types, and PaymentIntents this app did not create, are stored and marked `ignored`.
 
-Without `STRIPE_SECRET_KEY` the worker does not handle `invoice.charge`: those jobs stay queued (visible on the
-Monitor) until a worker with a key runs. Only test keys (`sk_test_…`) are accepted.
+Without `STRIPE_SECRET_KEY` (and without `STRIPE_FAKE=true`, below) the worker does not handle `invoice.charge`: those
+jobs stay queued (visible on the Monitor) until a worker with Stripe runs. Only test keys (`sk_test_…`) are accepted.
 
 ### Running it against Stripe
 
@@ -180,6 +181,61 @@ You need a Stripe account (test mode) and the [Stripe CLI](https://docs.stripe.c
 On `/monitor` you see `invoice.charge` jobs, then webhook events arriving, and invoices become `paid`. Carter's
 charges fail and retry with growing delays, then the invoice goes `past_due`. Resend an event with
 `stripe events resend evt_…`: it shows as a duplicate (×2) and the ledger does not change.
+
+### Without a Stripe account: the built-in fake
+
+Set `STRIPE_FAKE=true` (and any `STRIPE_WEBHOOK_SECRET`, e.g. `whsec_local_fake`) and leave `STRIPE_SECRET_KEY`
+empty. The worker then talks to a fake Stripe built into
+[packages/payments/src/fake-stripe.ts](packages/payments/src/fake-stripe.ts): the real SDK, with a fake network layer.
+
+- `pm_card_chargeCustomerFail` is declined, any other card succeeds.
+- PaymentIntent ids come from the idempotency key, so a retry gets the same PaymentIntent, as with Stripe.
+- After each charge it POSTs a signed `payment_intent.*` event to `FAKE_STRIPE_WEBHOOK_URL` (default
+  `http://localhost:3000/api/webhooks/stripe`), retrying if the web app is down. Everything from the webhook route on
+  is the production path.
+
+Give families cards with `pnpm stripe:seed --fake` (same cards as above, no network). A real key always wins over
+the fake. CI and the e2e tests use the fake.
+
+## System Monitor and Chaos panel
+
+`/monitor` (staff) is the demo screen. One Supabase Realtime channel (RLS: own school only) carries `jobs`,
+`worker_heartbeats`, `webhook_events`, `journal_entries`, `invoices`, `ops_actions` and `chaos_flags`. Exact numbers
+come from `GET /api/monitor/state`, computed in SQL ([packages/db/src/monitor.ts](packages/db/src/monitor.ts)). The
+page refetches it when Realtime joins, at most once a second after events, and every 10 s.
+
+| Panel | Shows |
+|---|---|
+| Workers | heartbeat cards: online / not responding / stopped, jobs processed, uptime |
+| Ledger health | sum of all journal lines (must be $0.00), imbalanced entries (must be 0), accounts receivable, card payments collected today |
+| Stripe webhooks | processed (+ ignored), waiting, duplicates (redeliveries), failed |
+| Job queue | counts by status |
+| Event timeline | jobs, webhooks, ledger entries, invoices and ⚡ chaos/ops actions, newest first, filterable |
+| Throughput | jobs finished per minute over the last 10 minutes (succeeded vs failed/dead) |
+| Scheduled retries | queued retries, card (dunning) retries, held webhooks and jobs of a dead worker, with live countdowns |
+| Dead letters | dead and failed jobs with a **Retry** button (re-queued with fresh attempts; logged and audited) |
+
+### Chaos panel
+
+For admins, when **both** the web app and the worker run with `CHAOS_ENABLED=true` (never in production). Every
+action writes an `ops_actions` row (audited, ⚡ on the timeline). Flags live in `chaos_flags`, per school, and switch
+themselves off after 15 minutes.
+
+| Action | What happens |
+|---|---|
+| Decline card / Restore card | a `chaos.set_card` job gives the family the always-declining test card (or Visa back). Charges fail, retry, then the invoice goes `past_due`. |
+| Send duplicate webhook | re-signs the latest processed event and delivers it again through the real inbox: duplicates +1, nothing applied twice |
+| Delay webhooks N s | the worker holds `stripe.event.process` until N s after each event arrived, without using up an attempt |
+| Kill next charge | one-shot: the next `invoice.charge` exits the worker process inside its payment transaction, before commit. Nothing is written. The lease expires, the restarted worker reclaims the job, and Stripe's idempotency key returns the same PaymentIntent, so the card is charged once. |
+| Email provider outage | stored and shown; the fake email provider arrives in Phase 7 |
+
+Run the worker under the restart loop so a kill is recoverable, like Fly.io's restart policy:
+
+```bash
+pnpm worker:supervised     # restarts the worker after any non-zero exit
+```
+
+Walkthrough with talking points: [docs/demo-script.md](docs/demo-script.md).
 
 ## Seed data and test users
 

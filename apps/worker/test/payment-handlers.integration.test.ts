@@ -30,6 +30,9 @@ describe("payment job handlers", () => {
       now: () => new Date(),
       random: Math.random,
       timeScale: 1,
+      exit: (code) => {
+        throw new Error(`unexpected exit(${code})`);
+      },
     };
   }
 

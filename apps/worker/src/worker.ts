@@ -1,7 +1,8 @@
-import { PermanentJobError } from "@tbs/core";
+import { DeferJobError, PermanentJobError } from "@tbs/core";
 import {
   claim,
   complete,
+  defer,
   errorMessage,
   extendLeases,
   fail,
@@ -36,6 +37,8 @@ export interface WorkerOptions {
   version?: string;
   clock?: () => Date;
   random?: () => number;
+  /** How a handler terminates the process (chaos kill). Default process.exit. */
+  exit?: (code: number) => never;
 }
 
 export interface WorkerStats {
@@ -44,6 +47,7 @@ export interface WorkerStats {
   retried: number;
   dead: number;
   failed: number;
+  deferred: number;
   lostLease: number;
 }
 
@@ -77,6 +81,7 @@ export function createWorker(options: WorkerOptions): Worker {
     version = "0.0.0",
     clock = () => new Date(),
     random = Math.random,
+    exit = (code: number) => process.exit(code),
   } = options;
   const log = options.log.child({ worker_id: workerId });
   const types = Object.keys(handlers);
@@ -91,6 +96,7 @@ export function createWorker(options: WorkerOptions): Worker {
     retried: 0,
     dead: 0,
     failed: 0,
+    deferred: 0,
     lostLease: 0,
   };
   const running = new Map<string, Promise<void>>();
@@ -159,6 +165,7 @@ export function createWorker(options: WorkerOptions): Worker {
         now: clock,
         random,
         timeScale,
+        exit,
       });
       outcome = { ok: true, result };
     } catch (error) {
@@ -180,6 +187,15 @@ export function createWorker(options: WorkerOptions): Worker {
             "job finished after its lease was taken over; result discarded",
           );
         }
+      } else if (outcome.error instanceof DeferJobError) {
+        const kept = await defer(db, job, { runAt: outcome.error.runAt, now });
+        if (kept) {
+          stats.deferred += 1;
+          jobLog.warn(
+            { run_at: outcome.error.runAt.toISOString(), reason: outcome.error.message },
+            "job deferred",
+          );
+        } else stats.lostLease += 1;
       } else if (outcome.error instanceof PermanentJobError) {
         const kept = await failPermanently(db, job, outcome.error, { now });
         if (kept) stats.failed += 1;

@@ -19,6 +19,8 @@ export {
   fail,
   failPermanently,
   extendLeases,
+  defer,
+  retryJob,
   heartbeat,
   markWorkerStopped,
   getJob,
@@ -37,6 +39,7 @@ export type {
   ClaimInput,
   FailInput,
   FailOutcome,
+  RetryJobResult,
   HeartbeatInput,
   WorkerHeartbeat,
 } from "./queue";
@@ -50,6 +53,8 @@ export {
   invoiceChargeKey,
   stripeEventProcessPayload,
   notifyPastDuePayload,
+  chaosSetCardPayload,
+  TEST_CARDS,
 } from "./jobs";
 export type {
   BillingRunPayload,
@@ -58,6 +63,44 @@ export type {
   InvoiceChargePayload,
   StripeEventProcessPayload,
   NotifyPastDuePayload,
+  ChaosSetCardPayload,
 } from "./jobs";
 export { listRecentWebhookEvents } from "./webhook-events";
 export type { WebhookEventStatus, WebhookEventSummary } from "./webhook-events";
+export {
+  CHAOS_FLAG_KEYS,
+  chaosFlagParams,
+  getChaosFlag,
+  consumeChaosFlag,
+  setChaosFlag,
+  clearChaosFlag,
+  listActiveChaosFlags,
+  recordOpsAction,
+} from "./chaos";
+export type {
+  ChaosFlag,
+  ChaosFlagKey,
+  ChaosFlagParams,
+  SetChaosFlagInput,
+  OpsActionKind,
+  RecordOpsActionInput,
+} from "./chaos";
+export {
+  loadMonitorStats,
+  listTimelineSources,
+  listMonitorFamilies,
+  WORKER_STALE_MS,
+  THROUGHPUT_MINUTES,
+} from "./monitor";
+export type {
+  MonitorStats,
+  LoadMonitorStatsInput,
+  ThroughputBucket,
+  ScheduledJob,
+  ScheduledKind,
+  DeadLetter,
+  TimelineJournalEntry,
+  TimelineInvoice,
+  TimelineOpsAction,
+  MonitorFamily,
+} from "./monitor";

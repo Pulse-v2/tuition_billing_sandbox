@@ -14,6 +14,11 @@ export interface JobContext {
   random: () => number;
   /** DEMO_TIME_SCALE, for handlers that schedule follow-up work (dunning). */
   timeScale: number;
+  /**
+   * Terminate the worker process at once (chaos "kill worker mid-job"). process.exit in production; tests inject
+   * a function that throws, which rolls back the open transaction just like a dying process does.
+   */
+  exit: (code: number) => never;
 }
 
 /**

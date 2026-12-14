@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { signStripePayload } from "../src/fake-stripe";
 import { createStripe, Stripe } from "../src/stripe";
 
 /**
@@ -150,9 +151,6 @@ export function signedEvent(
     created: Math.floor(Date.now() / 1000),
     data: { object: { object: "payment_intent", ...object } },
   });
-  const signature = Stripe.webhooks.generateTestHeaderString({
-    payload: rawBody,
-    secret: options.secret ?? WEBHOOK_SECRET,
-  });
+  const signature = signStripePayload(rawBody, options.secret ?? WEBHOOK_SECRET);
   return { eventId, rawBody, signature };
 }

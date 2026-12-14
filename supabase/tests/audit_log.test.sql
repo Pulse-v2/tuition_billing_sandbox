@@ -1,4 +1,5 @@
 -- Audit log records staff changes with before/after and is append-only for everyone.
+-- Rows are matched on created_at = now() (this transaction): earlier changes, e.g. pnpm stripe:seed, have rows too.
 begin;
 select plan(13);
 
@@ -23,12 +24,12 @@ reset role;
 
 select is(
   (select count(*) from public.audit_log
-   where entity = 'families' and entity_id = (select family_id from t) and action = 'update'),
+   where entity = 'families' and entity_id = (select family_id from t) and created_at = now() and action = 'update'),
   1::bigint, 'one audit row for the family update');
 
 create temp table a as
   select * from public.audit_log
-  where entity = 'families' and entity_id = (select family_id from t) and action = 'update';
+  where entity = 'families' and entity_id = (select family_id from t) and created_at = now() and action = 'update';
 
 select is((select actor_id from a), (select accountant_id from t), 'audit row records the acting user');
 select is((select school_id from a), (select school_id from t), 'audit row records the school');
@@ -38,7 +39,7 @@ select is((select after ->> 'status' from a), 'inactive', 'audit row has the aft
 -- No-op updates are not audited.
 update public.families set name = name where id = (select family_id from t);
 select is(
-  (select count(*) from public.audit_log where entity = 'families' and entity_id = (select family_id from t)
+  (select count(*) from public.audit_log where entity = 'families' and entity_id = (select family_id from t) and created_at = now()
      and action = 'update'),
   1::bigint, 'a no-op update writes no audit row');
 

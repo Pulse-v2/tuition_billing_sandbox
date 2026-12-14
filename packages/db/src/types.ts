@@ -102,6 +102,47 @@ export type Database = {
           },
         ];
       };
+      chaos_flags: {
+        Row: {
+          created_at: string;
+          expires_at: string | null;
+          id: string;
+          key: string;
+          params: Json;
+          school_id: string;
+          set_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          expires_at?: string | null;
+          id?: string;
+          key: string;
+          params?: Json;
+          school_id: string;
+          set_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          expires_at?: string | null;
+          id?: string;
+          key?: string;
+          params?: Json;
+          school_id?: string;
+          set_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chaos_flags_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       discounts: {
         Row: {
           active: boolean;
@@ -762,6 +803,47 @@ export type Database = {
           },
           {
             foreignKeyName: "memberships_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ops_actions: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          created_at: string;
+          id: string;
+          kind: string;
+          params: Json;
+          school_id: string;
+          target_id: string | null;
+        };
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          params?: Json;
+          school_id: string;
+          target_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          params?: Json;
+          school_id?: string;
+          target_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ops_actions_school_id_fkey";
             columns: ["school_id"];
             isOneToOne: false;
             referencedRelation: "schools";

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @tbs/web --filter @tbs/worker dev",
+    "worker:supervised": "pnpm --filter @tbs/worker supervised",
     "build": "pnpm -r build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r typecheck",

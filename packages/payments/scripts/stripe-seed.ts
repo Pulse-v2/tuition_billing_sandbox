@@ -5,10 +5,14 @@
  * (attaches fine, every charge is declined) so the dunning flow can be watched: Maple's Carter family and
  * Riverside's Jensen family. Safe to re-run: families that already have a customer and card are skipped, and
  * customer creation uses an idempotency key per family. Refuses live keys.
+ *
+ * pnpm stripe:seed --fake — the same cards for the built-in fake Stripe (worker STRIPE_FAKE=true): fake customer
+ * ids and the test-card tokens themselves, no network and no Stripe account needed.
  */
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createDb } from "@tbs/db";
+import { setFamilyCard } from "../src/cards";
 import { createStripe } from "../src/stripe";
 
 const rootEnv = fileURLToPath(new URL("../../../.env.local", import.meta.url));
@@ -19,12 +23,17 @@ const DECLINE_FAMILIES = new Set([
   "Riverside Montessori/Jensen family",
 ]);
 
+const fake = process.argv.includes("--fake");
 const secretKey = process.env.STRIPE_SECRET_KEY;
 const databaseUrl = process.env.DATABASE_URL;
-if (!secretKey) throw new Error("Set STRIPE_SECRET_KEY (a test key, sk_test_…) in .env.local");
+if (!fake && !secretKey) {
+  throw new Error(
+    "Set STRIPE_SECRET_KEY (a test key, sk_test_…) in .env.local, or run with --fake for the built-in fake Stripe",
+  );
+}
 if (!databaseUrl) throw new Error("Set DATABASE_URL in .env.local");
 
-const stripe = createStripe(secretKey);
+const stripe = fake ? null : createStripe(secretKey!);
 const db = createDb(databaseUrl, { max: 2 });
 
 try {
@@ -52,6 +61,19 @@ try {
       continue;
     }
     const decline = DECLINE_FAMILIES.has(label);
+
+    if (!stripe) {
+      const result = await setFamilyCard(db, null, "fake", {
+        familyId: family.id,
+        card: decline ? "decline" : "visa",
+        actorId: null,
+      });
+      created += 1;
+      console.log(
+        `${decline ? "decline" : "ok     "}  ${label} → ${result.customerId} / ${result.paymentMethodId} (fake)`,
+      );
+      continue;
+    }
 
     const customer = family.stripe_customer_id
       ? { id: family.stripe_customer_id }

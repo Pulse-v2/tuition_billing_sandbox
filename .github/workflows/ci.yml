@@ -58,6 +58,10 @@ jobs:
             echo "DEMO_TIME_SCALE=1"
             # Not a real secret: e2e signs its own test events with it.
             echo "STRIPE_WEBHOOK_SECRET=whsec_ci_dummy_secret"
+            # e2e: the worker uses the built-in fake Stripe; the Chaos panel is on (playwright.config.ts sets both
+            # for the processes it starts).
+            echo "STRIPE_FAKE=true"
+            echo "CHAOS_ENABLED=true"
           } > .env.local
       - run: pnpm test:integration
         env:
@@ -73,3 +77,10 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report/
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monitor-screenshot
+          path: apps/web/e2e-artifacts/
+          if-no-files-found: warn
+          retention-days: 14

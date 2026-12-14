@@ -36,6 +36,7 @@ Postgres row level security (`supabase/migrations/0004_rls.sql`) and, from Phase
 | webhook_events | own school (events with no school: nobody) | own school | — |
 | jobs | own school (system jobs with no school: nobody) | own school | — |
 | worker_heartbeats | all workers | all workers | — |
+| chaos_flags, ops_actions | own school | own school | — |
 
 ## Write access
 
@@ -57,6 +58,8 @@ Postgres row level security (`supabase/migrations/0004_rls.sql`) and, from Phase
 | jobs | enqueue via API (billing run, demo jobs) | enqueue via API (billing run, demo jobs) | — |
 | worker_heartbeats | — (written by the worker only) | — | — |
 | payments, webhook_events | — (written by the signature-verified webhook route and the worker only) | — | — |
+| chaos_flags | via API (Chaos panel, only with `CHAOS_ENABLED=true`) | — | — |
+| ops_actions | via API (chaos actions; retrying a dead job) — append-only | via API (retrying a dead job) — append-only | — |
 
 Notes:
 

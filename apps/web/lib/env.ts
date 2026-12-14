@@ -7,6 +7,11 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1, "NEXT_PUBLIC_SUPABASE_ANON_KEY is required"),
   // Optional: without it the Stripe webhook route answers 503.
   STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
+  // Monitor → Chaos panel (admins only). Never enable in production.
+  CHAOS_ENABLED: z
+    .enum(["true", "false", "1", "0", ""])
+    .optional()
+    .transform((v) => v === "true" || v === "1"),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

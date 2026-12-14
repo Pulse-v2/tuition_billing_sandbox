@@ -308,6 +308,56 @@ export async function failPermanently(
   return rows.length === 1;
 }
 
+/**
+ * Put a running job back in the queue until `runAt` without using up an attempt (the claim's increment is undone).
+ * Used for chaos "delay webhooks": holding a job is not a failure. Fenced like `complete`.
+ */
+export async function defer(
+  db: Db,
+  job: JobLease,
+  input: { runAt: Date; now: Date },
+): Promise<boolean> {
+  const rows = await db`
+    update public.jobs
+    set status = 'queued', run_at = ${input.runAt}, attempts = greatest(attempts - 1, 0), locked_by = null,
+        locked_until = null, updated_at = ${input.now}
+    where id = ${job.id} and status = 'running' and locked_by = ${job.lockedBy} and attempts = ${job.attempts}
+    returning id
+  `;
+  return rows.length === 1;
+}
+
+export type RetryJobResult =
+  | { retried: true; job: Job }
+  | { retried: false; reason: "not_found" | "not_retryable"; status?: JobStatus };
+
+/**
+ * Staff "Retry" on a dead-letter job: a `dead` or `failed` job of `schoolId` goes back to `queued` with a fresh set
+ * of attempts. Run inside the route's transaction together with its ops_actions row. The row is locked, so two
+ * clicks cannot both retry it.
+ */
+export async function retryJob(
+  tx: Tx,
+  input: { jobId: string; schoolId: string; now: Date },
+): Promise<RetryJobResult> {
+  const [current] = await tx<{ status: JobStatus }[]>`
+    select status from public.jobs where id = ${input.jobId} and school_id = ${input.schoolId} for update
+  `;
+  if (!current) return { retried: false, reason: "not_found" };
+  if (current.status !== "dead" && current.status !== "failed") {
+    return { retried: false, reason: "not_retryable", status: current.status };
+  }
+  const [row] = await tx<JobRow[]>`
+    update public.jobs
+    set status = 'queued', attempts = 0, run_at = ${input.now}, locked_by = null, locked_until = null,
+        finished_at = null, updated_at = ${input.now}
+    where id = ${input.jobId}
+    returning *
+  `;
+  if (!row) throw new Error(`retryJob: job ${input.jobId} vanished`);
+  return { retried: true, job: toJob(row) };
+}
+
 /** Push out the lease of jobs this worker is still running (called from the heartbeat). */
 export async function extendLeases(
   db: Db,

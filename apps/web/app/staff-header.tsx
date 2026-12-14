@@ -20,7 +20,7 @@ export function StaffHeader({
   return (
     <header className="border-b border-slate-200 bg-white">
       <div
-        className={`mx-auto flex ${wide ? "max-w-6xl" : "max-w-3xl"} items-center justify-between gap-6 px-6 py-3 text-sm`}
+        className={`mx-auto flex ${wide ? "max-w-7xl" : "max-w-3xl"} items-center justify-between gap-6 px-6 py-3 text-sm`}
       >
         <span className="flex items-center gap-6">
           <span>

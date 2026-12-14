@@ -22,7 +22,7 @@ export async function GET(request: Request): Promise<Response> {
       .optional()
       .parse(new URL(request.url).searchParams.get("schoolId") ?? undefined);
     const staff = await requireStaff(db(), userId, schoolId);
-    return Response.json(await loadMonitorState(staff.schoolId), {
+    return Response.json(await loadMonitorState(staff), {
       headers: { "cache-control": "no-store" },
     });
   } catch (error) {

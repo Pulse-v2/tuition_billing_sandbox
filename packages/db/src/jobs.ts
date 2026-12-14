@@ -12,6 +12,7 @@ export const JOB_TYPES = {
   invoiceCharge: "invoice.charge",
   stripeEventProcess: "stripe.event.process",
   notifyPastDue: "notify.past_due",
+  chaosSetCard: "chaos.set_card",
 } as const;
 
 export const billingRunPayload = z.object({
@@ -60,3 +61,21 @@ export const notifyPastDuePayload = z.object({
   invoiceId: z.guid(),
 });
 export type NotifyPastDuePayload = z.infer<typeof notifyPastDuePayload>;
+
+/**
+ * Chaos panel: switch a family's saved card to the always-declining test card, or back to a good one. Runs on the
+ * worker because it holds the Stripe client. `actorId` is the admin who asked (audit).
+ */
+export const chaosSetCardPayload = z.object({
+  familyId: z.guid(),
+  card: z.enum(["decline", "visa"]),
+  actorId: z.guid().nullable(),
+});
+export type ChaosSetCardPayload = z.infer<typeof chaosSetCardPayload>;
+
+/** Stripe test PaymentMethod tokens used by the seed and the Chaos panel. */
+export const TEST_CARDS = {
+  visa: "pm_card_visa",
+  /** Attaches fine; every charge is declined. */
+  decline: "pm_card_chargeCustomerFail",
+} as const;

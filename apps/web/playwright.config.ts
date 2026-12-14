@@ -26,10 +26,12 @@ export default defineConfig({
       url: `http://localhost:${PORT}`,
       reuseExistingServer: !isCI,
       timeout: 120_000,
+      // The Chaos panel e2e needs it (a reused local server reads .env.local instead).
+      env: { ...(process.env as Record<string, string>), CHAOS_ENABLED: "true" },
     },
     {
-      // A real worker consumes the queue (billing.run, demo jobs). Extra workers are harmless: claims use
-      // FOR UPDATE SKIP LOCKED, so a dev worker that is already running simply shares the work.
+      // A real worker consumes the queue (billing.run, charges, webhooks, demo jobs). Extra workers are harmless:
+      // claims use FOR UPDATE SKIP LOCKED, so a dev worker that is already running simply shares the work.
       command: "pnpm exec tsx src/index.ts",
       cwd: "../worker",
       wait: { stdout: /worker started/ },
@@ -39,6 +41,13 @@ export default defineConfig({
         WORKER_ID: "e2e-worker",
         // Keep e2e deterministic: no automatic billing of the current month.
         SCHEDULER_ENABLED: "false",
+        // Charges go to the built-in fake Stripe, which posts signed webhooks back to the web app above. A real
+        // test key in .env.local would win over the fake, so it is blanked here.
+        STRIPE_SECRET_KEY: "",
+        STRIPE_FAKE: "true",
+        CHAOS_ENABLED: "true",
+        // Dunning (1 h, 1 day, 3 days) in about 35 s.
+        DEMO_TIME_SCALE: "0.0001",
       },
     },
   ],

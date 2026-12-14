@@ -1,10 +1,18 @@
 import { PermanentJobError } from "@tbs/core";
-import { toCents, type Db } from "@tbs/db";
+import { toCents, withTransaction, type Db, type Tx } from "@tbs/db";
 import { Stripe } from "./stripe";
 
 export interface ChargeInvoiceInput {
   invoiceId: string;
   attemptNo: number;
+}
+
+export interface ChargeInvoiceOptions {
+  /**
+   * Runs inside the payment-row transaction, after the insert and before commit. The chaos "kill worker mid-job"
+   * exits the process here: Postgres rolls the open transaction back, so nothing of this attempt is written.
+   */
+  beforeCommit?: (tx: Tx, charge: { schoolId: string; paymentIntentId: string }) => Promise<void>;
 }
 
 export type ChargeResult =
@@ -32,6 +40,7 @@ export async function chargeInvoice(
   db: Db,
   stripe: Stripe,
   input: ChargeInvoiceInput,
+  options: ChargeInvoiceOptions = {},
 ): Promise<ChargeResult> {
   const [invoice] = await db<
     {
@@ -98,12 +107,18 @@ export async function chargeInvoice(
   }
 
   // The webhook may have recorded this attempt already (it can arrive before we get here): keep its row.
-  await db`
-    insert into public.payments
-      (school_id, invoice_id, family_id, amount_cents, status, stripe_payment_intent_id, attempt_no)
-    values (${invoice.school_id}, ${invoice.id}, ${invoice.family_id}, ${amount}, 'pending', ${paymentIntent.id},
-            ${input.attemptNo})
-    on conflict do nothing
-  `;
+  await withTransaction(db, async (tx) => {
+    await tx`
+      insert into public.payments
+        (school_id, invoice_id, family_id, amount_cents, status, stripe_payment_intent_id, attempt_no)
+      values (${invoice.school_id}, ${invoice.id}, ${invoice.family_id}, ${amount}, 'pending', ${paymentIntent.id},
+              ${input.attemptNo})
+      on conflict do nothing
+    `;
+    await options.beforeCommit?.(tx, {
+      schoolId: invoice.school_id,
+      paymentIntentId: paymentIntent.id,
+    });
+  });
   return { paymentIntentId: paymentIntent.id, paymentIntentStatus: paymentIntent.status, declined };
 }
