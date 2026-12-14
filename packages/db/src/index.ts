@@ -65,6 +65,10 @@ export {
   notifySendKey,
   NOTIFY_SEND_MAX_ATTEMPTS,
   BACKGROUND_PRIORITY,
+  demoResetPayload,
+  demoResetKey,
+  demoResetDueDay,
+  DEMO_RESET_HOUR_UTC,
 } from "./jobs";
 export type {
   BillingRunPayload,
@@ -78,7 +82,11 @@ export type {
   DocumentInvoicePdfPayload,
   DocumentStatementPdfPayload,
   NotifySendPayload,
+  DemoResetPayload,
 } from "./jobs";
+export { resetDemoData } from "./demo";
+export { getHealthSnapshot } from "./health";
+export type { HealthSnapshot } from "./health";
 export { listRecentWebhookEvents } from "./webhook-events";
 export type { WebhookEventStatus, WebhookEventSummary } from "./webhook-events";
 export {

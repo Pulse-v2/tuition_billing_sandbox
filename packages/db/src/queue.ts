@@ -162,18 +162,18 @@ export interface ClaimInput {
  * Lease up to `batchSize` ready jobs: queued jobs whose `run_at` has passed, plus running jobs whose lease
  * expired (their worker died) and that still have attempts left. Concurrent claimers never get the same row:
  * `FOR UPDATE SKIP LOCKED` skips rows another transaction is claiming.
+ *
+ * The rows are picked in a MATERIALIZED CTE, which Postgres evaluates exactly once. The earlier form,
+ * `update … where id in (select … for update skip locked limit n)`, lets the planner re-run the sub-select (e.g. as
+ * the inner side of a nested loop, or during a concurrent-update recheck), and every re-run can lock *other* rows:
+ * one claim with batchSize 2 once leased 10 jobs right after a demo reset, which exhausted the worker's connection
+ * pool and stalled it.
  */
 export async function claim(db: Db, input: ClaimInput): Promise<Job[]> {
   if (input.batchSize <= 0 || input.types.length === 0) return [];
   const lockedUntil = new Date(input.now.getTime() + input.leaseMs);
   const rows = await db<JobRow[]>`
-    update public.jobs j
-    set status = 'running',
-        locked_by = ${input.workerId},
-        locked_until = ${lockedUntil},
-        attempts = j.attempts + 1,
-        updated_at = ${input.now}
-    where j.id in (
+    with picked as materialized (
       select id from public.jobs
       where type = any(${input.types as string[]}::text[])
         and (
@@ -184,8 +184,20 @@ export async function claim(db: Db, input: ClaimInput): Promise<Job[]> {
       for update skip locked
       limit ${input.batchSize}
     )
+    update public.jobs j
+    set status = 'running',
+        locked_by = ${input.workerId},
+        locked_until = ${lockedUntil},
+        attempts = j.attempts + 1,
+        updated_at = ${input.now}
+    from picked
+    where j.id = picked.id
     returning j.*
   `;
+  if (rows.length > input.batchSize) {
+    // Cannot happen with the CTE above; fail loudly rather than overload the worker if it ever does.
+    throw new Error(`claim leased ${rows.length} jobs for a batch of ${input.batchSize}`);
+  }
   return rows.map(toJob).sort((a, b) => a.priority - b.priority || +a.runAt - +b.runAt);
 }
 

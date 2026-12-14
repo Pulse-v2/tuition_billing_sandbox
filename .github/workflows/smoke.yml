@@ -1,0 +1,47 @@
+name: Smoke (deployed)
+
+# Post-deploy smoke tests against a live URL: /api/health, a fresh worker heartbeat, signing in as the demo
+# accountant, the System Monitor. Runs after every successful Vercel Production deployment (the Vercel GitHub
+# integration reports deployment statuses), or by hand:
+#   gh workflow run smoke.yml -f base_url=https://your-app.vercel.app
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Deployment URL to test (https://…)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke tests
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SMOKE_BASE_URL: ${{ github.event.inputs.base_url || github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @tbs/web...
+      - run: pnpm --filter @tbs/web exec playwright install --with-deps chromium
+      - run: echo "Testing $SMOKE_BASE_URL"
+      - run: pnpm test:smoke
+        env:
+          CI: true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-report
+          path: apps/web/smoke-report/
+          retention-days: 7

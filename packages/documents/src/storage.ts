@@ -33,7 +33,21 @@ export interface StorageClient {
   createSignedUrl(path: string, expiresInSeconds: number): Promise<string>;
   /** Object bytes (tests, verification). */
   download(path: string): Promise<Uint8Array>;
+  /** Delete objects (missing ones are ignored). Returns how many were deleted. */
+  remove(paths: readonly string[]): Promise<number>;
 }
+
+/**
+ * Request headers for a server key. Legacy keys are JWTs and go in both headers; the newer `sb_secret_…` keys are not
+ * JWTs: the API gateway takes them from `apikey` alone (and rejects them as a Bearer token).
+ */
+export function storageAuthHeaders(key: string): Record<string, string> {
+  const isJwt = key.split(".").length === 3 && key.startsWith("eyJ");
+  return isJwt ? { authorization: `Bearer ${key}`, apikey: key } : { apikey: key };
+}
+
+/** The Storage API deletes at most this many objects per request. */
+const REMOVE_BATCH = 1000;
 
 function encodePath(path: string): string {
   if (path.startsWith("/") || path.includes("..")) throw new Error(`invalid object path "${path}"`);
@@ -43,7 +57,7 @@ function encodePath(path: string): string {
 export function createStorageClient(config: StorageConfig): StorageClient {
   const base = `${config.url.replace(/\/+$/, "")}/storage/v1`;
   const doFetch = config.fetch ?? fetch;
-  const auth = { authorization: `Bearer ${config.serviceRoleKey}`, apikey: config.serviceRoleKey };
+  const auth = storageAuthHeaders(config.serviceRoleKey);
   const bucket = encodeURIComponent(config.bucket);
 
   async function expectOk(res: Response, what: string): Promise<void> {
@@ -95,6 +109,23 @@ export function createStorageClient(config: StorageConfig): StorageClient {
       });
       await expectOk(res, `download ${path}`);
       return new Uint8Array(await res.arrayBuffer());
+    },
+
+    async remove(paths) {
+      let removed = 0;
+      for (let i = 0; i < paths.length; i += REMOVE_BATCH) {
+        const prefixes = paths.slice(i, i + REMOVE_BATCH);
+        for (const p of prefixes) encodePath(p);
+        const res = await doFetch(`${base}/object/${bucket}`, {
+          method: "DELETE",
+          headers: { ...auth, "content-type": "application/json" },
+          body: JSON.stringify({ prefixes }),
+        });
+        await expectOk(res, `remove ${prefixes.length} object(s)`);
+        const json = (await res.json().catch(() => [])) as unknown;
+        removed += Array.isArray(json) ? json.length : 0;
+      }
+      return removed;
     },
   };
 }

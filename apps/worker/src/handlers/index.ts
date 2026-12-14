@@ -4,6 +4,7 @@ import type { Stripe, StripeMode } from "@tbs/payments";
 import { billingRunHandler } from "./billing";
 import { chaosSetCardHandler } from "./chaos";
 import { demoFlakyHandler, demoSleepHandler } from "./demo";
+import { demoResetHandler } from "./demo-reset";
 import { invoicePdfHandler, statementPdfHandler } from "./documents";
 import {
   notifyPastDueHandler,
@@ -27,6 +28,8 @@ export interface CreateHandlersOptions {
   storage?: StorageClient | null;
   /** Email / SMS providers; none = no notify.send on this worker. */
   providers?: NotificationProviders;
+  /** Public demo (DEMO_MODE=true): register the nightly demo.reset. Off = the job type is never claimed. */
+  demoMode?: boolean;
 }
 
 /** Handlers that need no external configuration (chaos flags off). */
@@ -55,6 +58,19 @@ export function createHandlers(options: CreateHandlersOptions = {}): HandlerRegi
     [JOB_TYPES.stripeEventProcess]: stripeEventProcessHandler({ chaosEnabled }),
     [JOB_TYPES.notifyPastDue]: notifyPastDueHandler,
     [JOB_TYPES.notifyReminder]: notifyReminderHandler,
+    ...(options.demoMode
+      ? {
+          [JOB_TYPES.demoReset]: demoResetHandler({
+            cards:
+              options.stripe && options.stripeMode === "fake"
+                ? { mode: "fake" }
+                : options.stripe
+                  ? { mode: "stripe", stripe: options.stripe }
+                  : { mode: "none" },
+            storage: options.storage ?? null,
+          }),
+        }
+      : {}),
   };
   if (!options.stripe) return base;
   return {

@@ -7,7 +7,7 @@ import { createFakeStripe, createStripe, type Stripe } from "@tbs/payments";
 import { createStorageClient, DOCUMENTS_BUCKET } from "@tbs/documents";
 import { createHandlers } from "./handlers";
 import { fakeEmailProvider, fakeSmsProvider, resendEmailProvider } from "./notifications/providers";
-import { scheduleBilling } from "./scheduler";
+import { scheduleBilling, scheduleDemoReset } from "./scheduler";
 import { createWorker } from "./worker";
 
 // Web and worker share the repo-root .env.local in development. In production the platform sets the env.
@@ -53,7 +53,9 @@ const handlers = createHandlers({
   chaosEnabled: config.chaosEnabled,
   storage,
   providers: { email, sms: fakeSmsProvider(db) },
+  demoMode: config.demoMode,
 });
+if (config.demoMode) log.warn("DEMO_MODE: all data is reset to the seed every night at 03:00 UTC");
 
 const worker = createWorker({
   db,
@@ -75,6 +77,10 @@ async function runScheduler(): Promise<void> {
     const result = await scheduleBilling(db, new Date());
     if (result.enqueued.length > 0) {
       log.info({ school_ids: result.enqueued }, "scheduler enqueued billing.run");
+    }
+    if (config.demoMode) {
+      const day = await scheduleDemoReset(db, new Date());
+      if (day) log.info({ day }, "scheduler enqueued demo.reset");
     }
   } catch (error) {
     log.error({ err: error }, "scheduler tick failed");
@@ -112,6 +118,7 @@ log.info(
     time_scale: config.timeScale,
     stripe: config.stripeMode ?? "off",
     chaos: config.chaosEnabled,
+    demo: config.demoMode,
     storage: storage !== null,
     email: email.name,
     types: Object.keys(handlers),

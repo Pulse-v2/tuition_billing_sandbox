@@ -17,6 +17,7 @@ export const JOB_TYPES = {
   documentInvoicePdf: "document.invoice_pdf",
   documentStatementPdf: "document.statement_pdf",
   notifySend: "notify.send",
+  demoReset: "demo.reset",
 } as const;
 
 export const billingRunPayload = z.object({
@@ -148,3 +149,24 @@ export function notifySendKey(notificationId: string): string {
  * the dead-letter list, where staff can retry it from the Monitor.
  */
 export const NOTIFY_SEND_MAX_ATTEMPTS = 30;
+
+/** Nightly public-demo reset (worker DEMO_MODE=true only): wipe and re-seed the demo data. */
+export const demoResetPayload = z.object({}).strict();
+export type DemoResetPayload = z.infer<typeof demoResetPayload>;
+
+/** Hour of day (UTC) from which the nightly demo reset is due. */
+export const DEMO_RESET_HOUR_UTC = 3;
+
+/** One reset per UTC day: `demo.reset:{YYYY-MM-DD}`. */
+export function demoResetKey(day: string): string {
+  return `demo.reset:${day}`;
+}
+
+/**
+ * Which day's reset is due at `now`: today's (UTC) once it is DEMO_RESET_HOUR_UTC or later, otherwise none yet. A
+ * worker that was down at 03:00 still resets when it comes back the same day.
+ */
+export function demoResetDueDay(now: Date): string | null {
+  if (now.getUTCHours() < DEMO_RESET_HOUR_UTC) return null;
+  return now.toISOString().slice(0, 10);
+}

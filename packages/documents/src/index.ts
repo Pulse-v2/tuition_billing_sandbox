@@ -3,6 +3,7 @@ export type { InvoicePdfData, StatementPdfData } from "./pdf";
 export {
   createStorageClient,
   StorageError,
+  storageAuthHeaders,
   DOCUMENTS_BUCKET,
   SIGNED_URL_TTL_SECONDS,
 } from "./storage";

@@ -21,4 +21,6 @@ export type {
   RecordedRequest,
 } from "./fake-stripe";
 export { setFamilyCard, createCardSetupIntent, confirmCardSetup } from "./cards";
+export { seedFamilyCards, DECLINE_FAMILIES } from "./seed-cards";
+export type { SeedCardsLine, SeedCardsResult } from "./seed-cards";
 export type { SetFamilyCardInput, SetFamilyCardResult, StripeMode } from "./cards";

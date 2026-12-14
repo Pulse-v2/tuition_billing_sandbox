@@ -32,8 +32,8 @@ export default defineConfig({
       url: `http://localhost:${PORT}`,
       reuseExistingServer: !isCI,
       timeout: 120_000,
-      // The Chaos panel e2e needs it (a reused local server reads .env.local instead).
-      env: { ...(process.env as Record<string, string>), CHAOS_ENABLED: "true" },
+      // The Chaos panel and "Try the demo" e2e need these (a reused local server reads .env.local instead).
+      env: { ...(process.env as Record<string, string>), CHAOS_ENABLED: "true", DEMO_MODE: "true" },
     },
     {
       // A real worker consumes the queue (billing.run, charges, webhooks, demo jobs). Extra workers are harmless:

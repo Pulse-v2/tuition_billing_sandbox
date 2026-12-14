@@ -108,6 +108,38 @@ describe("job queue", () => {
     expect(next.map((j) => j.id)).toEqual([later.jobId]);
   });
 
+  it("never leases more than batchSize, whatever plan Postgres picks", async () => {
+    const type = uniqueType("batch");
+    for (let i = 0; i < 12; i++) await enqueue(db, { type, now: T0 });
+
+    // The plan shapes that can re-run a LIMIT sub-select (nested loop without materialisation).
+    const forced = await withTransaction(db, async (tx) => {
+      await tx`set local enable_material = off`;
+      await tx`set local enable_hashjoin = off`;
+      await tx`set local enable_mergejoin = off`;
+      // TransactionSql runs the same tagged queries as Sql; claim only uses that.
+      return claim(tx as unknown as Db, {
+        workerId: "forced",
+        types: [type],
+        batchSize: 2,
+        leaseMs: 60_000,
+        now: T0,
+      });
+    });
+    expect(forced).toHaveLength(2);
+
+    // Concurrent claimers: each gets at most its batch, and no job is leased twice.
+    const batches = await Promise.all(
+      Array.from({ length: 6 }, (_, w) =>
+        claim(db, { workerId: `w${w}`, types: [type], batchSize: 2, leaseMs: 60_000, now: T0 }),
+      ),
+    );
+    expect(Math.max(...batches.map((b) => b.length))).toBeLessThanOrEqual(2);
+    const ids = [...forced, ...batches.flat()].map((j) => j.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(12);
+  });
+
   it("lease expiry: an abandoned job is reclaimed by another worker; the old lease is fenced off", async () => {
     const type = uniqueType("lease");
     const { jobId } = await enqueue(db, { type, now: T0 });

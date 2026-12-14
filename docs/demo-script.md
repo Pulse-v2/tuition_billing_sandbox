@@ -30,6 +30,16 @@ account. The built-in fake Stripe charges cards and sends signed webhooks back t
 5. Pick three months nobody has billed, e.g. 2027-01, 2027-02 and 2027-03. Each billing step below needs a fresh
    month.
 
+### On the live demo instead
+
+The deployed demo (see [deploy.md](deploy.md)) already runs with `CHAOS_ENABLED=true`, `DEMO_TIME_SCALE=0.0001`, a
+worker that Fly.io restarts after a kill, and data that resets every night at 03:00 UTC. Open `https://<vercel-url>/demo`,
+click **Sign in as School admin** (you land on the Monitor), and open **/billing** in a second tab. Other visitors may
+have billed some months already: pick months later than any listed on the Billing page. Run `pnpm demo:reset --yes`
+against the cloud database before an important call if you want a clean timeline. Steps 1–6 are otherwise the same;
+in step 5 there is no worker terminal: Fly restarts the process within seconds (same worker id, the container's pid is
+always 1), and the killed charge is reclaimed once its 30 s lease expires.
+
 Tip: in the **Event timeline**, click **Jobs** to hide job rows when the stream gets busy. Webhooks, ledger entries,
 invoices and ⚡ actions stay.
 

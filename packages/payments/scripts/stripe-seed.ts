@@ -12,16 +12,11 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createDb } from "@tbs/db";
-import { setFamilyCard } from "../src/cards";
+import { seedFamilyCards } from "../src/seed-cards";
 import { createStripe } from "../src/stripe";
 
 const rootEnv = fileURLToPath(new URL("../../../.env.local", import.meta.url));
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
-
-const DECLINE_FAMILIES = new Set([
-  "Maple Grove Academy/Carter family",
-  "Riverside Montessori/Jensen family",
-]);
 
 const fake = process.argv.includes("--fake");
 const secretKey = process.env.STRIPE_SECRET_KEY;
@@ -37,76 +32,15 @@ const stripe = fake ? null : createStripe(secretKey!);
 const db = createDb(databaseUrl, { max: 2 });
 
 try {
-  const families = await db<
-    {
-      id: string;
-      name: string;
-      school_name: string;
-      billing_email: string;
-      stripe_customer_id: string | null;
-      default_payment_method_id: string | null;
-    }[]
-  >`
-    select f.id, f.name, s.name as school_name, f.billing_email, f.stripe_customer_id, f.default_payment_method_id
-    from public.families f join public.schools s on s.id = f.school_id
-    where f.status = 'active'
-    order by s.name, f.name
-  `;
-
-  let created = 0;
-  for (const family of families) {
-    const label = `${family.school_name}/${family.name}`;
-    if (family.stripe_customer_id && family.default_payment_method_id) {
-      console.log(`skip     ${label} (${family.stripe_customer_id})`);
-      continue;
-    }
-    const decline = DECLINE_FAMILIES.has(label);
-
-    if (!stripe) {
-      const result = await setFamilyCard(db, null, "fake", {
-        familyId: family.id,
-        card: decline ? "decline" : "visa",
-        actorId: null,
-      });
-      created += 1;
-      console.log(
-        `${decline ? "decline" : "ok     "}  ${label} → ${result.customerId} / ${result.paymentMethodId} (fake)`,
-      );
-      continue;
-    }
-
-    const customer = family.stripe_customer_id
-      ? { id: family.stripe_customer_id }
-      : await stripe.customers.create(
-          {
-            name: family.name,
-            email: family.billing_email,
-            metadata: { family_id: family.id },
-          },
-          // Scoped to this database's family id: a re-run (or a crash mid-run) never creates a second customer.
-          { idempotencyKey: `seed-customer:${family.id}` },
-        );
-
-    // Test tokens: attaching creates a new PaymentMethod on the customer.
-    const paymentMethod = await stripe.paymentMethods.attach(
-      decline ? "pm_card_chargeCustomerFail" : "pm_card_visa",
-      { customer: customer.id },
-    );
-    await stripe.customers.update(customer.id, {
-      invoice_settings: { default_payment_method: paymentMethod.id },
-    });
-    await db`
-      update public.families
-      set stripe_customer_id = ${customer.id}, default_payment_method_id = ${paymentMethod.id}
-      where id = ${family.id}
-    `;
-    created += 1;
+  const result = await seedFamilyCards(db, stripe);
+  for (const line of result.lines) {
+    const outcome = line.outcome === "skipped" ? "skip   " : line.outcome.padEnd(7);
     console.log(
-      `${decline ? "decline" : "ok     "}  ${label} → ${customer.id} / ${paymentMethod.id}`,
+      `${outcome}  ${line.label} → ${line.customerId} / ${line.paymentMethodId}${fake ? " (fake)" : ""}`,
     );
   }
   console.log(
-    `\n${created} famil${created === 1 ? "y" : "ies"} set up, ${families.length - created} already had a card.`,
+    `\n${result.created} famil${result.created === 1 ? "y" : "ies"} set up, ${result.skipped} already had a card.`,
   );
 } finally {
   await db.end();

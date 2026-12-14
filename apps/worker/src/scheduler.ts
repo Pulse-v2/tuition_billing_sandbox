@@ -1,5 +1,13 @@
 import { currentPeriod, localDayOfMonth } from "@tbs/core";
-import { enqueue, JOB_TYPES, scheduledBillingKey, withTransaction, type Db } from "@tbs/db";
+import {
+  demoResetDueDay,
+  demoResetKey,
+  enqueue,
+  JOB_TYPES,
+  scheduledBillingKey,
+  withTransaction,
+  type Db,
+} from "@tbs/db";
 
 export interface ScheduleBillingResult {
   /** School ids for which a new billing.run job was enqueued. */
@@ -46,4 +54,25 @@ export async function scheduleBilling(
     (created ? result.enqueued : result.existing).push(school.id);
   }
   return result;
+}
+
+/**
+ * Public demo only: enqueue today's demo.reset once it is due (03:00 UTC). The key `demo.reset:{day}` makes this
+ * safe to call every minute: one reset per UTC day. Returns the day enqueued, or null (not due, or already done).
+ */
+export async function scheduleDemoReset(db: Db, now: Date): Promise<string | null> {
+  const day = demoResetDueDay(now);
+  if (!day) return null;
+  const { created } = await withTransaction(db, (tx) =>
+    enqueue(tx, {
+      type: JOB_TYPES.demoReset,
+      schoolId: null,
+      payload: {},
+      idempotencyKey: demoResetKey(day),
+      // A reset that still fails after 3 attempts stays on the Monitor as a dead job, to retry from there.
+      maxAttempts: 3,
+      now,
+    }),
+  );
+  return created ? day : null;
 }

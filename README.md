@@ -1,24 +1,114 @@
 # Tuition Billing Sandbox
 
-A billing platform for private schools: families, students, fee plans, discounts, invoices, recurring card payments
-(Stripe test mode) and a double-entry ledger. Its showcase is a live **System Monitor** and a **Chaos panel** that
-breaks things on purpose so you can watch the system recover.
+A billing platform for private schools, built to show how money-moving software stays correct when things go wrong.
+It covers families, students, fee plans, discounts, invoices, recurring card payments (Stripe test mode), a
+double-entry ledger, staff tools, a parent portal, invoice PDFs and email/SMS notifications.
 
-Status: **Phase 2** — ledger and invoicing on top of the data model, roles, RLS and audit log; features arrive phase
-by phase (see
-[docs/PLAN.md](docs/PLAN.md)). Who can see and change what: [docs/roles.md](docs/roles.md).
-Project rules and architecture: [CLAUDE.md](CLAUDE.md).
+Its showcase is the **System Monitor**: a live view of webhooks, the job queue, retries and the ledger's balance. Next
+to it, a **Chaos panel** breaks things on purpose (declined cards, duplicate webhooks, a worker killed mid-charge, an
+email provider outage) so you can watch the system recover without charging anyone twice or losing a cent.
 
-## Repository layout
+**Live demo:** `https://<your-vercel-url>/demo`: one click signs you in as an admin, accountant or parent. The data
+is shared and resets every night at 03:00 UTC. A 3-minute walkthrough is in [docs/demo-script.md](docs/demo-script.md).
 
+![Chaos demo: a declined card retries, a duplicate webhook is absorbed, a killed worker's job is reclaimed](docs/media/chaos-demo.gif)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[Staff UI / Parent portal / Monitor]
+  end
+  subgraph Vercel["Vercel: apps/web (Next.js)"]
+    RH[Route handlers<br/>zod + role/scope checks]
+    WH["/api/webhooks/stripe<br/>signature check → inbox"]
+    HC["/api/health"]
+  end
+  subgraph Supabase
+    PG[(Postgres<br/>RLS · ledger · jobs · inbox · outbox)]
+    AU[Auth]
+    RT[Realtime]
+    ST[(Storage<br/>private PDFs)]
+  end
+  subgraph Fly["Fly.io: apps/worker (Node 22, 256 MB)"]
+    W[Queue consumer<br/>SKIP LOCKED leases]
+    S[Scheduler<br/>billing · nightly demo reset]
+  end
+  Stripe[(Stripe<br/>test mode)]
+
+  UI -- session --> RH
+  UI -- sign in --> AU
+  UI -- live updates --> RT
+  RH -- one transaction:<br/>change + ledger + jobs --> PG
+  Stripe -- webhooks --> WH --> PG
+  W -- claim / complete --> PG
+  S --> PG
+  W -- PaymentIntents<br/>idempotency keys --> Stripe
+  W -- upload PDFs --> ST
+  RH -- 60 s signed URL --> ST
+  PG -- changes --> RT
 ```
-apps/web       Next.js (App Router, Tailwind) — staff UI, parent portal, Monitor, API routes
-apps/worker    Node 22 worker — job queue consumer and scheduler
-packages/core  pure domain logic (no I/O)
-packages/db    Postgres client (postgres.js), transactions, queue and ledger helpers
-packages/payments  Stripe (test mode): charges, webhook intake, event processing, stripe:seed
-supabase/      migrations, seed, pgTAP tests
-```
+
+| Path | What it is |
+|---|---|
+| `apps/web` | Next.js (App Router, Tailwind): staff UI, parent portal, Monitor, REST route handlers, Stripe webhook endpoint |
+| `apps/worker` | Node 22 long-running worker: job queue consumer and scheduler. One Fly.io machine, no HTTP service |
+| `packages/core` | Pure domain logic: money, discounts, invoices, statements, backoff, templates. No I/O |
+| `packages/db` | postgres.js client, typed SQL, ledger posting, the queue (enqueue, claim, complete, fail) |
+| `packages/payments` | Stripe (test mode): charges, webhook intake, event processing, a built-in fake Stripe |
+| `packages/documents` | PDF rendering (pdf-lib) and a small Supabase Storage client |
+| `supabase/` | Migrations, seed, pgTAP tests |
+
+## Key design decisions
+
+- **Money is integer cents** (`bigint` in SQL, safe integers in TypeScript) and always USD. No floats anywhere.
+- **Double-entry, append-only ledger.** Every invoice, payment, adjustment and refund posts a journal entry whose
+  lines must sum to zero. A deferred constraint trigger in Postgres enforces it, and UPDATE and DELETE are blocked by
+  triggers. Corrections are new reversing entries. `ledger_health` must always read $0.00.
+- **Transactional outbox.** A state change, its ledger posting and the jobs it causes (charge the card, render the
+  PDF, send the email) commit in **one** transaction. There is never a "write, then enqueue" gap where a crash loses
+  work.
+- **Webhook inbox.** The Stripe endpoint only verifies the signature, stores the event (unique event id) and enqueues
+  its processing in one transaction, then answers 200. Redeliveries count as duplicates. Processing is idempotent and
+  safe when events arrive out of order.
+- **Postgres job queue with leases.** Workers claim with `FOR UPDATE SKIP LOCKED` in a materialized CTE (exactly one
+  batch per claim) and hold a lease that their heartbeat extends. A dead worker's jobs are reclaimed when the lease
+  expires. Completion is fenced on (worker, attempt), so a zombie can't overwrite its successor. Retries use
+  exponential backoff with jitter, and a provider's `Retry-After` is honoured.
+- **Idempotency keys everywhere,** enforced by unique constraints, never by "check then insert":
+  `charge:{invoice}:{attempt}` at Stripe, `billing:{school}:{period}`, `notify:{template}:{event}:{channel}` and the
+  ledger entry keys.
+- **Authorization twice:** every route handler checks role and school/family scope, **and** Postgres RLS enforces the
+  same rules on every browser read. Staff mutations are written to an audit log (actor, before/after).
+- **Time is injected.** Handlers take a clock, and `DEMO_TIME_SCALE` shrinks real retry delays (a 3-day dunning wait
+  becomes 26 seconds), so tests and demos control time.
+
+## Tests
+
+| Suite | Command | What it covers |
+|---|---|---|
+| Unit (Vitest) | `pnpm test:unit` | Pure logic: money, discounts, invoices, statements, backoff, templates, config |
+| Integration (Vitest) | `pnpm test:integration` | Against local Supabase: queue, ledger, billing, payments, webhooks, documents, route handlers |
+| pgTAP | `pnpm test:db` | Schema, RLS for every role, append-only rules, ledger balance, demo reset |
+| End-to-end (Playwright) | `pnpm test:e2e` | Real browser, web server and worker: billing, payments, chaos recovery, portal, documents, demo sign-in |
+| Smoke | `SMOKE_BASE_URL=… pnpm test:smoke` | A deployed site: health, worker heartbeat under 30 s, sign-in, Monitor |
+| Stripe live | `pnpm test:stripe` | Real Stripe test mode (needs `STRIPE_SECRET_KEY`; not in CI) |
+
+CI (GitHub Actions) runs lint, format, typecheck, unit, integration, pgTAP and e2e on every push and pull request. It
+runs the smoke tests after every production deploy.
+
+## Running costs
+
+| Service | Plan | Cost |
+|---|---|---|
+| Supabase | Free (500 MB database, 1 GB Storage) | $0. The nightly reset keeps the data small |
+| Vercel | Hobby | $0 |
+| Fly.io | One `shared-cpu-1x` 256 MB machine, always on | About $2/month. The worker idles at about 40 MB and peaks near 60 MB during a billing run |
+| Stripe | Test mode | $0 |
+
+Deploying it yourself: [docs/deploy.md](docs/deploy.md). Project rules: [CLAUDE.md](CLAUDE.md). Build plan:
+[docs/PLAN.md](docs/PLAN.md). Who can see and change what: [docs/roles.md](docs/roles.md).
 
 ## Local setup
 
@@ -59,6 +149,8 @@ access permissions", Windows has reserved the port range (check with
 | `pnpm test:e2e` | Playwright tests (starts the web dev server and a worker itself) |
 | `pnpm test:stripe` | Live tests against Stripe test mode (skipped unless `STRIPE_SECRET_KEY` is set; not in CI) |
 | `pnpm stripe:seed` | Create a Stripe test customer + saved card for every family (needs `STRIPE_SECRET_KEY`) |
+| `pnpm test:smoke` | Smoke tests against `SMOKE_BASE_URL` (default http://localhost:3000; start web and worker first) |
+| `pnpm demo:reset --yes` | Wipe **all** data in `DATABASE_URL` and seed the demo again (`--fake` for fake cards) |
 | `pnpm format` | Prettier |
 | `pnpm db:types` | Regenerate `packages/db/src/types.ts` from the local database (run after changing migrations) |
 
@@ -109,7 +201,8 @@ Background work runs through a Postgres-backed queue (`public.jobs`) consumed by
   second Ctrl+C exits at once.
 
 Handlers live in [apps/worker/src/handlers](apps/worker/src/handlers): `billing.run`, `invoice.charge`,
-`stripe.event.process`, `notify.past_due`, `chaos.set_card`, `demo.sleep` and `demo.flaky`.
+`stripe.event.process`, `notify.past_due`, `notify.reminder`, `notify.send`, `document.invoice_pdf`,
+`document.statement_pdf`, `chaos.set_card`, `demo.reset`, `demo.sleep` and `demo.flaky`.
 Every handler must be idempotent, because a job can run again after a lost lease.
 
 Worker settings (all optional): `WORKER_CONCURRENCY` (4), `WORKER_POLL_MS` (500), `WORKER_LEASE_MS` (30000),
@@ -154,7 +247,7 @@ Invoices are charged automatically to each family's saved test card. The flow:
      family's AR) with idempotency key `pi:{id}:succeeded`.
    - `payment_intent.payment_failed` → payment `failed`, then a retry `invoice.charge` after 1 h, 1 day and 3 days
      (× `DEMO_TIME_SCALE`). After the 4th failed attempt the invoice is `past_due` and a `notify.past_due` job is
-     enqueued (a stub until Phase 7).
+     enqueued; it sends the `past_due` email and SMS.
    - Out-of-order safe: a `payment_failed` that arrives after the payment succeeded or the invoice was paid changes
      nothing (rules in [packages/core/src/payments.ts](packages/core/src/payments.ts)).
    - Other event types, and PaymentIntents this app did not create, are stored and marked `ignored`.
@@ -217,7 +310,7 @@ page refetches it when Realtime joins, at most once a second after events, and e
 
 ### Chaos panel
 
-For admins, when **both** the web app and the worker run with `CHAOS_ENABLED=true` (never in production). Every
+For admins, when **both** the web app and the worker run with `CHAOS_ENABLED=true` (on for the public demo; never on a deployment with real data). Every
 action writes an `ops_actions` row (audited, ⚡ on the timeline). Flags live in `chaos_flags`, per school, and switch
 themselves off after 15 minutes.
 
@@ -227,7 +320,7 @@ themselves off after 15 minutes.
 | Send duplicate webhook | re-signs the latest processed event and delivers it again through the real inbox: duplicates +1, nothing applied twice |
 | Delay webhooks N s | the worker holds `stripe.event.process` until N s after each event arrived, without using up an attempt |
 | Kill next charge | one-shot: the next `invoice.charge` exits the worker process inside its payment transaction, before commit. Nothing is written. The lease expires, the restarted worker reclaims the job, and Stripe's idempotency key returns the same PaymentIntent, so the card is charged once. |
-| Email provider outage | stored and shown; the fake email provider arrives in Phase 7 |
+| Email provider outage | the fake email provider answers "503, retry after 15 s": emails wait in the Outbox, then all go out once the outage ends |
 
 Run the worker under the restart loop so a kill is recoverable, like Fly.io's restart policy:
 
@@ -315,7 +408,8 @@ webhooks and statements someone just asked for go first. The Monitor's job list 
 
 ## Seed data and test users
 
-`supabase db reset` loads [supabase/seed.sql](supabase/seed.sql): two schools, each with an admin, an accountant,
+`supabase db reset` loads [supabase/seed.sql](supabase/seed.sql), which calls `private.seed_demo()` (migration
+`0012_demo.sql`): two schools, each with an admin, an accountant,
 9 families (14 students, some siblings), 3 fee plans, a 10% sibling discount and a 25% scholarship. Ids are
 deterministic, so they are the same after every reset.
 
@@ -351,3 +445,34 @@ GitHub Actions runs two jobs on every push to `main` and every pull request:
 
 1. **checks** — lint, format check, typecheck, unit tests.
 2. **db** — starts Supabase in the runner, then runs the integration tests, pgTAP and the Playwright e2e tests.
+3. **smoke** ([.github/workflows/smoke.yml](.github/workflows/smoke.yml)) — after each successful Vercel production
+   deployment, or by hand with `gh workflow run smoke.yml -f base_url=https://…`.
+
+## Public demo mode
+
+`DEMO_MODE=true` turns a deployment into the public demo:
+
+- **Web:** `/demo` ("Try the demo", also linked from the home and login pages) signs visitors in with one click as
+  Maple's accountant (lands on Families), admin (Monitor and Chaos panel) or the Anderson family's parent (portal).
+  Without `DEMO_MODE` the page is a 404.
+- **Worker:** the scheduler enqueues `demo.reset` once a day from 03:00 UTC (key `demo.reset:{day}`). The job calls
+  `private.demo_reset()`, which truncates every tenant table (the ledger included: the only place it is ever wiped)
+  and runs `private.seed_demo()`, all in one transaction. It then gives the families their test cards again and deletes
+  the old PDFs from Storage. The seed upserts schools and users, so names, billing days and passwords come back even
+  if a visitor changed them. A pgTAP test fails if a new table is missing from the reset.
+
+`GET /api/health` is public: `{"status":"ok","db":"ok","worker":{"lastSeenAt":…,"ageMs":…},"commit":…}`, or 503 when
+the database is unreachable. It names no workers or hosts. Uptime checks and the smoke tests use it.
+
+## Deployment
+
+Supabase (database, Auth, Storage, Realtime), Vercel (`apps/web`), Fly.io (`apps/worker`:
+[Dockerfile](apps/worker/Dockerfile) and [fly.toml](apps/worker/fly.toml): one 256 MB machine, no HTTP service,
+restart policy `always`) and a Stripe test-mode webhook. Step-by-step commands and dashboard settings:
+[docs/deploy.md](docs/deploy.md).
+
+The worker image is a single bundled file on `node:22-slim` (no `node_modules`). To build it locally:
+
+```bash
+docker build -f apps/worker/Dockerfile -t tbs-worker .
+```

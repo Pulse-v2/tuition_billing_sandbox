@@ -45,6 +45,7 @@ jobs:
           version: 2.113.0
       - run: pnpm install --frozen-lockfile
       # Postgres, Auth, REST, Storage (PDFs), Realtime and the gateway are needed; skip the rest to save time.
+      # (This job runs on pull requests too, so every PR gets the full integration, pgTAP and e2e suites.)
       - run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor
       - name: Write .env.local from the local stack
         run: |
@@ -64,6 +65,8 @@ jobs:
             # for the processes it starts).
             echo "STRIPE_FAKE=true"
             echo "CHAOS_ENABLED=true"
+            # "Try the demo" one-click sign-in (e2e/demo.spec.ts).
+            echo "DEMO_MODE=true"
           } > .env.local
       - run: pnpm test:integration
         env:

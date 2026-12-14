@@ -1,0 +1,18 @@
+# Build context is the repo root (apps/worker/Dockerfile). Send only what the worker build needs.
+**/node_modules
+**/dist
+**/.next
+**/test-results
+**/playwright-report
+**/smoke-report
+**/e2e-artifacts
+**/*.tsbuildinfo
+.git
+.github
+.env
+.env*.local
+.playwright-mcp
+apps/web
+supabase
+docs
+**/*.md

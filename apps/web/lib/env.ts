@@ -12,8 +12,10 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1, "NEXT_PUBLIC_SUPABASE_ANON_KEY is required"),
   // Optional: without it the Stripe webhook route answers 503.
   STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
-  // Monitor → Chaos panel (admins only). Never enable in production.
+  // Monitor → Chaos panel (admins only). Never on a deployment with real data.
   CHAOS_ENABLED: flag,
+  // Public demo: the /demo page signs visitors in as a seeded user with one click. Never with real data.
+  DEMO_MODE: flag,
   // Parent portal card update. Real Stripe test mode needs both keys (SetupIntent + Payment Element); otherwise
   // STRIPE_FAKE=true shows a test-card form (4242 4242 4242 4242) backed by the built-in fake.
   STRIPE_SECRET_KEY: z.string().trim().optional(),

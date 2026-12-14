@@ -33,6 +33,8 @@ const envSchema = z.object({
   FAKE_STRIPE_WEBHOOK_URL: z.url().default("http://localhost:3000/api/webhooks/stripe"),
   // Obey chaos flags set from the Monitor's Chaos panel. Never enable in production.
   CHAOS_ENABLED: bool("false"),
+  // Public demo: reset all data to the seed every night at 03:00 UTC (demo.reset). Destroys data: demo only.
+  DEMO_MODE: bool("false"),
   // Supabase Storage for invoice/statement PDFs (service role: server only). Unset = no document jobs here.
   SUPABASE_URL: z.string().trim().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().trim().optional(),
@@ -91,6 +93,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     stripeWebhookSecret: c.STRIPE_WEBHOOK_SECRET || null,
     fakeStripeWebhookUrl: c.FAKE_STRIPE_WEBHOOK_URL,
     chaosEnabled: c.CHAOS_ENABLED,
+    demoMode: c.DEMO_MODE,
     storage,
     emailProvider: emailProvider as "fake" | "resend",
     resendApiKey: c.RESEND_API_KEY || null,

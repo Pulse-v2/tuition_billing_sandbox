@@ -1,0 +1,34 @@
+# Fly.io app for the worker (job queue consumer + scheduler). No HTTP service: nothing listens, nothing is exposed.
+# Deploy from the REPO ROOT (the image bundles the workspace packages), see docs/deploy.md:
+#   fly deploy . --config apps/worker/fly.toml --dockerfile apps/worker/Dockerfile --ha=false
+# Secrets (DATABASE_URL, SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, …) are set with `fly secrets set`, never here.
+
+app = "tbs-worker"            # rename to your own app name (globally unique on Fly)
+primary_region = "iad"        # next to Supabase us-east-1 and Vercel iad1
+
+# Graceful shutdown: SIGTERM lets running jobs finish (WORKER_SHUTDOWN_TIMEOUT_MS = 20 s) and marks the heartbeat
+# stopped; Fly sends SIGKILL after kill_timeout.
+kill_signal = "SIGTERM"
+kill_timeout = 25
+
+[env]
+  NODE_ENV = "production"
+  # 256 MB machine: 2 jobs at a time keeps memory near 60 MB and uses 5 database connections.
+  WORKER_CONCURRENCY = "2"
+  LOG_LEVEL = "info"
+  SCHEDULER_ENABLED = "true"
+  # Public demo: reset to the seed nightly at 03:00 UTC, obey the Chaos panel, run dunning fast (3 days ≈ 26 s).
+  DEMO_MODE = "true"
+  CHAOS_ENABLED = "true"
+  DEMO_TIME_SCALE = "0.0001"
+  # Emails go to the demo mailbox (/monitor/mailbox). Set "resend" + RESEND_API_KEY/EMAIL_FROM secrets for real mail.
+  EMAIL_PROVIDER = "fake"
+
+# One always-on machine. The Chaos panel's "kill worker mid-job" exits the process on purpose: Fly restarts it.
+[[restart]]
+  policy = "always"
+  retries = 10
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

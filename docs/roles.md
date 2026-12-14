@@ -118,6 +118,16 @@ trigger records who did what.
 `notifications`, `mailbox` and `documents` are written only by the worker and these routes (server role); the browser
 has `select` only.
 
+## Public endpoints and demo (Phase 8)
+
+| Method | Path | Who | Body / result |
+|---|---|---|---|
+| GET | `/api/health` | anyone | 200 `{ status, db, worker: { lastSeenAt, ageMs } \| null, commit }`; 503 when the database is unreachable. No worker ids or hosts |
+| GET | `/demo` | anyone, only with `DEMO_MODE=true` (else 404) | "Try the demo": one-click sign-in as Maple's accountant, admin or parent1 (server action; the seeded password never reaches the browser) |
+
+`private.seed_demo()` and `private.demo_reset(job_id)` (migration 0012) can be executed by `service_role` only, never
+by `anon` or `authenticated` (pgTAP `demo_reset.test.sql`).
+
 ## Helper functions (`private` schema, not exposed through the Data API)
 
 | Function | Returns |
